@@ -35,6 +35,17 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
   return <Component />;
 }
 
+function RoleRedirect() {
+  const { user } = useAuth();
+  const [, setLocation] = useLocation();
+  if (user?.role === "player") {
+    setLocation("/stol");
+  } else {
+    setLocation("/tournaments");
+  }
+  return null;
+}
+
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
 
@@ -48,7 +59,7 @@ function Router() {
 
   return (
     <Switch>
-      <Route path="/" component={isAuthenticated ? () => <ProtectedRoute component={Tournaments} /> : Landing} />
+      <Route path="/" component={isAuthenticated ? RoleRedirect : Landing} />
       <Route path="/tournaments">
         {() => <ProtectedRoute component={Tournaments} />}
       </Route>
@@ -58,8 +69,12 @@ function Router() {
       <Route path="/players">
         {() => <ProtectedRoute component={Players} />}
       </Route>
-      <Route path="/stol" component={TableView} />
-      <Route path="/stol/:code" component={TableView} />
+      <Route path="/stol">
+        {() => <ProtectedRoute component={TableView} />}
+      </Route>
+      <Route path="/stol/:code">
+        {() => <ProtectedRoute component={TableView} />}
+      </Route>
       <Route component={NotFound} />
     </Switch>
   );

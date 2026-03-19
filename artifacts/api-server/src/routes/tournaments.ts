@@ -11,7 +11,7 @@ function generateJoinCode(): string {
   return Math.random().toString(36).substring(2, 8).toUpperCase();
 }
 
-router.get("/join/:code", async (req, res) => {
+router.get("/join/:code", requireAuth, async (req, res) => {
   const { code } = req.params;
 
   const [tournament] = await db

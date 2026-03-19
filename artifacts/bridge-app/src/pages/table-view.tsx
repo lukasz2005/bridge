@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { useRoute } from "wouter";
-import { useJoinTournament } from "@workspace/api-client-react";
-import { Users, Hash, RefreshCw, ArrowLeft } from "lucide-react";
-import { Link } from "wouter";
+import { useRoute, useLocation } from "wouter";
+import { useJoinTournament, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Users, Hash, RefreshCw, ArrowLeft, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useAuth } from "@/hooks/use-auth";
 
 function TableCard({
   tableNumber,

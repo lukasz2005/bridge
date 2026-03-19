@@ -35,6 +35,7 @@ export const registerSchema = z.object({
   username: z.string().min(3, "Nazwa użytkownika musi mieć co najmniej 3 znaki").regex(/^[a-zA-Z0-9_]+$/, "Tylko litery, cyfry i podkreślenia"),
   email: z.email("Nieprawidłowy adres email"),
   password: z.string().min(6, "Hasło musi mieć co najmniej 6 znaków"),
+  role: z.enum(["organizer", "player"]).optional().default("player"),
 });
 
 export const loginSchema = z.object({

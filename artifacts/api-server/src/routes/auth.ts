@@ -15,7 +15,7 @@ router.post("/auth/register", async (req, res) => {
     return;
   }
 
-  const { fullName, username, email, password } = parsed.data;
+  const { fullName, username, email, password, role } = parsed.data;
 
   const existing = await getUserByEmail(email);
   if (existing) {
@@ -36,7 +36,7 @@ router.post("/auth/register", async (req, res) => {
 
   const [user] = await db
     .insert(usersTable)
-    .values({ fullName, username, email, passwordHash, role: "organizer" })
+    .values({ fullName, username, email, passwordHash, role: role ?? "player" })
     .returning();
 
   (req.session as any).userId = user.id;
