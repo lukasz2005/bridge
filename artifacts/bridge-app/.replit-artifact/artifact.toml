@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Bridge Tournament Manager"
+version = "1.0.0"
+id = "artifacts/bridge-app"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24900
+
+[services.development]
+run = "pnpm --filter @workspace/bridge-app run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/bridge-app", "run", "build" ]
+publicDir = "artifacts/bridge-app/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24900"
+BASE_PATH = "/"
