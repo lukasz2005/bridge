@@ -29,6 +29,7 @@ import type {
   Tournament,
   TournamentDetail,
   TournamentPlayer,
+  TournamentPublic,
   UpdateTournamentPlayerRequest,
   UpsertPlayerRequest,
   UserProfile,
@@ -1382,4 +1383,71 @@ export const useRemoveTournamentPlayer = <
   TContext
 > => {
   return useMutation(getRemoveTournamentPlayerMutationOptions(options));
+};
+
+/**
+ * @summary Join tournament by code (public, no auth)
+ */
+export const joinTournamentByCodeUrl = (code: string) => `/api/join/${code}`;
+
+export const joinTournamentByCode = async (
+  code: string,
+  options?: RequestInit,
+): Promise<TournamentPublic> => {
+  return customFetch<TournamentPublic>(joinTournamentByCodeUrl(code), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getJoinTournamentQueryKey = (code: string) =>
+  [`/api/join/${code}`] as const;
+
+export const getJoinTournamentQueryOptions = <
+  TData = Awaited<ReturnType<typeof joinTournamentByCode>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  code: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof joinTournamentByCode>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getJoinTournamentQueryKey(code);
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof joinTournamentByCode>>
+  > = ({ signal }) =>
+    joinTournamentByCode(code, { signal, ...requestOptions });
+  return { queryKey, queryFn, enabled: !!code, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof joinTournamentByCode>>,
+    TError,
+    TData
+  >;
+};
+
+export const useJoinTournament = <
+  TData = Awaited<ReturnType<typeof joinTournamentByCode>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  code: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof joinTournamentByCode>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } => {
+  const queryOptions = getJoinTournamentQueryOptions(code, options);
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+  query.queryKey = queryOptions.queryKey;
+  return query;
 };

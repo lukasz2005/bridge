@@ -219,6 +219,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/Tournament"
 
+  /join/{code}:
+    get:
+      operationId: joinTournament
+      tags: [tournaments]
+      summary: Join tournament by code (public, no auth)
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Tournament public view
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TournamentPublic"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /tournaments/{id}:
     get:
       operationId: getTournament
@@ -546,3 +571,30 @@ components:
         scoringMode:
           type: string
       required: [name, format, tableCount, roundCount, dealsPerRound, scoringMode]
+
+    TournamentPublic:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        format:
+          type: string
+        status:
+          type: string
+        tableCount:
+          type: integer
+        roundCount:
+          type: integer
+        dealsPerRound:
+          type: integer
+        scoringMode:
+          type: string
+        joinCode:
+          type: string
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/TournamentPlayer"
+      required: [id, name, format, status, tableCount, roundCount, dealsPerRound, scoringMode, joinCode, players]

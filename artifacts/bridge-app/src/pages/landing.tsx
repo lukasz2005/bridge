@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { useLocation } from "wouter";
+import { useLocation, Link } from "wouter";
 import { motion } from "framer-motion";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLogin, useRegister, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Swords, LogIn, UserPlus } from "lucide-react";
+import { Swords, LogIn, UserPlus, TableProperties } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -122,6 +122,24 @@ export default function Landing() {
               <UserPlus className="mr-2 h-5 w-5" />
               Utwórz konto
             </Button>
+          </div>
+
+          <div className="pt-4">
+            <div className="flex items-center gap-4 max-w-sm mx-auto mb-4">
+              <div className="h-px flex-1 bg-white/10" />
+              <span className="text-xs text-muted-foreground uppercase tracking-widest">lub</span>
+              <div className="h-px flex-1 bg-white/10" />
+            </div>
+            <Link href="/stol">
+              <Button
+                variant="ghost"
+                size="lg"
+                className="text-muted-foreground hover:text-foreground text-base"
+              >
+                <TableProperties className="mr-2 h-5 w-5" />
+                Jestem przy stole — dołącz kodem
+              </Button>
+            </Link>
           </div>
         </motion.div>
       </div>

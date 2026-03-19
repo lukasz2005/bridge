@@ -9,6 +9,7 @@ import Landing from "@/pages/landing";
 import Tournaments from "@/pages/tournaments";
 import TournamentDetail from "@/pages/tournament-detail";
 import Players from "@/pages/players";
+import TableView from "@/pages/table-view";
 import NotFound from "@/pages/not-found";
 import { Loader2 } from "lucide-react";
 
@@ -57,6 +58,8 @@ function Router() {
       <Route path="/players">
         {() => <ProtectedRoute component={Players} />}
       </Route>
+      <Route path="/stol" component={TableView} />
+      <Route path="/stol/:code" component={TableView} />
       <Route component={NotFound} />
     </Switch>
   );

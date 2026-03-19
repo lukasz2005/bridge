@@ -11,6 +11,43 @@ function generateJoinCode(): string {
   return Math.random().toString(36).substring(2, 8).toUpperCase();
 }
 
+router.get("/join/:code", async (req, res) => {
+  const { code } = req.params;
+
+  const [tournament] = await db
+    .select()
+    .from(tournamentsTable)
+    .where(eq(tournamentsTable.joinCode, code.toUpperCase()));
+
+  if (!tournament) {
+    res.status(404).json({ error: "Nie znaleziono turnieju o tym kodzie" });
+    return;
+  }
+
+  const tournamentPlayers = await db
+    .select({
+      id: tournamentPlayersTable.id,
+      tournamentId: tournamentPlayersTable.tournamentId,
+      playerId: tournamentPlayersTable.playerId,
+      tableNumber: tournamentPlayersTable.tableNumber,
+      side: tournamentPlayersTable.side,
+      player: {
+        id: playersTable.id,
+        fullName: playersTable.fullName,
+        nickname: playersTable.nickname,
+        email: playersTable.email,
+        phone: playersTable.phone,
+        createdAt: playersTable.createdAt,
+      },
+    })
+    .from(tournamentPlayersTable)
+    .leftJoin(playersTable, eq(tournamentPlayersTable.playerId, playersTable.id))
+    .where(eq(tournamentPlayersTable.tournamentId, tournament.id));
+
+  const { organizerId, ...publicTournament } = tournament;
+  res.json({ ...publicTournament, players: tournamentPlayers });
+});
+
 router.get("/tournaments", requireAuth, async (req, res) => {
   const tournaments = await db
     .select()

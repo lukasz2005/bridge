@@ -5,6 +5,19 @@
  * Bridge Tournament Manager API
  * OpenAPI spec version: 0.1.0
  */
+
+export interface TournamentPublic {
+  id: string;
+  name: string;
+  format: string;
+  status: string;
+  tableCount: number;
+  roundCount: number;
+  dealsPerRound: number;
+  scoringMode: string;
+  joinCode: string;
+  players: TournamentPlayer[];
+}
 export interface HealthStatus {
   status: string;
 }

@@ -10,7 +10,7 @@ import {
   getGetTournamentQueryKey 
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Copy, Trash2, ArrowLeft, UserPlus, Settings2 } from "lucide-react";
+import { Copy, Trash2, ArrowLeft, UserPlus, Settings2, Trophy } from "lucide-react";
 import { Link } from "wouter";
 import { useForm } from "react-hook-form";
 import { z } from "zod";

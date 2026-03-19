@@ -1,0 +1,296 @@
+import { useState } from "react";
+import { useRoute } from "wouter";
+import { useJoinTournament } from "@workspace/api-client-react";
+import { Users, Hash, RefreshCw, ArrowLeft } from "lucide-react";
+import { Link } from "wouter";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+function TableCard({
+  tableNumber,
+  ns,
+  ew,
+}: {
+  tableNumber: number;
+  ns: { fullName: string; nickname?: string | null }[];
+  ew: { fullName: string; nickname?: string | null }[];
+}) {
+  return (
+    <div className="glass-panel rounded-2xl p-6 border border-white/10">
+      <div className="flex items-center gap-3 mb-5">
+        <div className="h-10 w-10 rounded-xl bg-primary/20 flex items-center justify-center border border-primary/30">
+          <span className="font-mono font-bold text-primary text-lg">{tableNumber}</span>
+        </div>
+        <h3 className="text-lg font-bold text-foreground">Stół {tableNumber}</h3>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-4">
+          <div className="text-xs font-bold uppercase tracking-wider text-blue-400 mb-3">NS (Północ–Południe)</div>
+          {ns.length === 0 ? (
+            <p className="text-muted-foreground text-sm italic">Brak graczy</p>
+          ) : (
+            <ul className="space-y-2">
+              {ns.map((p, i) => (
+                <li key={i}>
+                  <span className="font-medium text-foreground">{p.fullName}</span>
+                  {p.nickname && <span className="text-xs text-muted-foreground ml-1">({p.nickname})</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="bg-orange-500/10 border border-orange-500/20 rounded-xl p-4">
+          <div className="text-xs font-bold uppercase tracking-wider text-orange-400 mb-3">EW (Wschód–Zachód)</div>
+          {ew.length === 0 ? (
+            <p className="text-muted-foreground text-sm italic">Brak graczy</p>
+          ) : (
+            <ul className="space-y-2">
+              {ew.map((p, i) => (
+                <li key={i}>
+                  <span className="font-medium text-foreground">{p.fullName}</span>
+                  {p.nickname && <span className="text-xs text-muted-foreground ml-1">({p.nickname})</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TournamentView({ code }: { code: string }) {
+  const { data: tournament, isLoading, isError, refetch, isFetching } = useJoinTournament(code);
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="h-48 rounded-2xl bg-secondary/20 animate-pulse border border-white/5" />
+        ))}
+      </div>
+    );
+  }
+
+  if (isError || !tournament) {
+    return (
+      <div className="glass-panel rounded-3xl p-12 text-center">
+        <div className="h-16 w-16 rounded-full bg-destructive/20 flex items-center justify-center mx-auto mb-4">
+          <Hash className="h-8 w-8 text-destructive" />
+        </div>
+        <h3 className="text-xl font-bold mb-2 text-foreground">Nie znaleziono turnieju</h3>
+        <p className="text-muted-foreground">
+          Kod <span className="font-mono font-bold text-primary">{code}</span> jest nieprawidłowy lub turniej już się zakończył.
+        </p>
+        <Link href="/stol">
+          <Button variant="outline" className="mt-6">
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Wróć
+          </Button>
+        </Link>
+      </div>
+    );
+  }
+
+  const tables: Map<number, { ns: typeof tournament.players; ew: typeof tournament.players }> = new Map();
+
+  for (let i = 1; i <= tournament.tableCount; i++) {
+    tables.set(i, { ns: [], ew: [] });
+  }
+
+  for (const tp of tournament.players) {
+    if (tp.tableNumber) {
+      const table = tables.get(tp.tableNumber) ?? { ns: [], ew: [] };
+      if (tp.side === "NS") {
+        table.ns.push(tp);
+      } else if (tp.side === "EW") {
+        table.ew.push(tp);
+      } else {
+        table.ns.push(tp);
+      }
+      tables.set(tp.tableNumber, table);
+    }
+  }
+
+  const formatLabel = (f: string) => {
+    if (f === "pairs") return "Pary";
+    if (f === "individual") return "Indywidualny";
+    return f;
+  };
+
+  const scoringLabel = (s: string) => {
+    if (s === "imp_table") return "IMP stołowe";
+    if (s === "matchpoints") return "Maxy";
+    return s;
+  };
+
+  const statusLabel = (s: string) => {
+    if (s === "active") return "Aktywny";
+    if (s === "draft") return "Szkic";
+    if (s === "finished") return "Zakończony";
+    return s;
+  };
+
+  return (
+    <div>
+      <div className="glass-panel rounded-3xl p-8 mb-8 relative overflow-hidden">
+        <div className="flex flex-col md:flex-row md:items-start justify-between gap-6">
+          <div>
+            <h1 className="text-3xl font-display font-bold text-foreground mb-2">{tournament.name}</h1>
+            <div className="flex flex-wrap gap-3 text-sm">
+              <span className="bg-secondary/50 border border-white/5 rounded-lg px-3 py-1.5">
+                Format: <span className="font-medium text-foreground">{formatLabel(tournament.format)}</span>
+              </span>
+              <span className="bg-secondary/50 border border-white/5 rounded-lg px-3 py-1.5">
+                Punktacja: <span className="font-medium text-foreground">{scoringLabel(tournament.scoringMode)}</span>
+              </span>
+              <span className="bg-secondary/50 border border-white/5 rounded-lg px-3 py-1.5">
+                {tournament.tableCount} stołów · {tournament.roundCount} rund · {tournament.dealsPerRound} rozdań
+              </span>
+              <span className={`rounded-lg px-3 py-1.5 font-medium ${
+                tournament.status === "active"
+                  ? "bg-green-500/20 text-green-400 border border-green-500/20"
+                  : "bg-secondary/50 border border-white/5 text-muted-foreground"
+              }`}>
+                {statusLabel(tournament.status)}
+              </span>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="bg-primary/10 border border-primary/20 rounded-xl px-5 py-3 text-center">
+              <div className="text-xs text-primary/70 uppercase tracking-wider mb-0.5">Kod</div>
+              <div className="font-mono text-xl font-bold text-primary tracking-widest">{tournament.joinCode}</div>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => refetch()}
+              isLoading={isFetching}
+              title="Odśwież"
+            >
+              <RefreshCw className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3 mb-6">
+        <Users className="h-5 w-5 text-muted-foreground" />
+        <h2 className="text-xl font-bold text-foreground">
+          Rozmieszczenie przy stołach ({tournament.players.filter((p) => p.tableNumber).length} z {tournament.players.length} graczy)
+        </h2>
+      </div>
+
+      {tables.size === 0 ? (
+        <div className="glass-panel rounded-2xl p-10 text-center text-muted-foreground">
+          Gracze nie zostali jeszcze przypisani do stołów.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {Array.from(tables.entries()).map(([tableNum, { ns, ew }]) => (
+            <TableCard key={tableNum} tableNumber={tableNum} ns={ns.map(tp => ({ fullName: tp.player?.fullName ?? "?", nickname: tp.player?.nickname }))} ew={ew.map(tp => ({ fullName: tp.player?.fullName ?? "?", nickname: tp.player?.nickname }))} />
+          ))}
+        </div>
+      )}
+
+      {tournament.players.filter((p) => !p.tableNumber).length > 0 && (
+        <div className="mt-8 glass-panel rounded-2xl p-6 border border-white/10">
+          <h3 className="font-bold mb-4 text-muted-foreground">Bez przypisanego stołu</h3>
+          <div className="flex flex-wrap gap-2">
+            {tournament.players
+              .filter((p) => !p.tableNumber)
+              .map((tp) => (
+                <span key={tp.id} className="bg-secondary/50 rounded-lg px-3 py-1.5 text-sm font-medium text-foreground border border-white/5">
+                  {tp.player?.fullName}
+                </span>
+              ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function TableViewPage() {
+  const [, params] = useRoute("/stol/:code");
+  const urlCode = params?.code?.toUpperCase() ?? "";
+
+  const [inputCode, setInputCode] = useState("");
+  const [submittedCode, setSubmittedCode] = useState(urlCode);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const c = inputCode.trim().toUpperCase();
+    if (c.length >= 4) setSubmittedCode(c);
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="max-w-5xl mx-auto px-4 sm:px-8 py-12">
+        <div className="flex items-center gap-4 mb-10">
+          <div className="h-12 w-12 rounded-2xl bg-primary flex items-center justify-center shadow-lg shadow-primary/30">
+            <span className="text-white text-xl font-bold">♣</span>
+          </div>
+          <div>
+            <h1 className="text-2xl font-display font-bold text-foreground">BrydżTurniej</h1>
+            <p className="text-sm text-muted-foreground">Widok stołu</p>
+          </div>
+          <div className="ml-auto">
+            <Link href="/">
+              <Button variant="ghost" size="sm">
+                <ArrowLeft className="h-4 w-4 mr-2" />
+                Strona główna
+              </Button>
+            </Link>
+          </div>
+        </div>
+
+        {!submittedCode ? (
+          <div className="max-w-md mx-auto">
+            <div className="glass-panel rounded-3xl p-10 text-center">
+              <div className="h-20 w-20 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center mx-auto mb-6">
+                <Hash className="h-10 w-10 text-primary" />
+              </div>
+              <h2 className="text-2xl font-bold text-foreground mb-2">Dołącz do turnieju</h2>
+              <p className="text-muted-foreground mb-8">
+                Wpisz kod turnieju otrzymany od organizatora, aby zobaczyć rozmieszczenie graczy.
+              </p>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <Input
+                  value={inputCode}
+                  onChange={(e) => setInputCode(e.target.value.toUpperCase())}
+                  placeholder="np. ABCD12"
+                  className="text-center font-mono text-xl tracking-widest h-14 text-2xl"
+                  maxLength={8}
+                  autoFocus
+                />
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={inputCode.trim().length < 4}
+                >
+                  Sprawdź stół
+                </Button>
+              </form>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="mb-6">
+              <button
+                onClick={() => setSubmittedCode("")}
+                className="inline-flex items-center text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Wpisz inny kod
+              </button>
+            </div>
+            <TournamentView code={submittedCode} />
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
