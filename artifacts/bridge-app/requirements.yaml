@@ -1,0 +1,18 @@
+packages:
+  "framer-motion": "For smooth page transitions and modal animations"
+  "lucide-react": "For beautiful UI icons"
+  "clsx": "For class merging utility"
+  "tailwind-merge": "For class merging utility"
+  "@hookform/resolvers": "For Zod form validation in react-hook-form"
+  "react-hook-form": "For form state management"
+  "date-fns": "For human-readable date formatting"
+  "date-fns/locale": "For Polish date localization"
+
+images:
+  - path: "artifacts/bridge-app/public/images/hero-bg.png"
+    description: "Premium dark navy blue abstract background, very subtle floating playing card suits (spades, hearts, diamonds, clubs) in metallic gold and glowing cyan, glassmorphism style, depth of field, elegant, modern and luxurious."
+    aspect_ratio: "16:9"
+
+notes:
+  - Utilizing cookie-based auth via generated API hooks
+  - Custom UI components built with framer-motion for maximum polish
