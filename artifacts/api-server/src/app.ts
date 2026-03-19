@@ -34,7 +34,7 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use(
   session({
-    store: new PgStore({ pool, createTableIfMissing: true }),
+    store: new PgStore({ pool, tableName: "sessions" }),
     secret: process.env.SESSION_SECRET ?? "bridge-tournament-secret-key-dev",
     resave: false,
     saveUninitialized: false,
