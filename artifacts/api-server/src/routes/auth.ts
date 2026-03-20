@@ -77,7 +77,7 @@ router.post("/auth/logout", (req, res) => {
 });
 
 router.get("/auth/me", requireAuth, (req, res) => {
-  res.json(req.user);
+  res.json(sanitizeUser(req.user as any));
 });
 
 export default router;
