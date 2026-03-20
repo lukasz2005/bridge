@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useRoute, useLocation } from "wouter";
-import { useJoinTournament, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
+import { useJoinTournament, useLogout } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Users, Hash, RefreshCw, ArrowLeft, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -217,6 +217,10 @@ function TournamentView({ code }: { code: string }) {
 export default function TableViewPage() {
   const [, params] = useRoute("/stol/:code");
   const urlCode = params?.code?.toUpperCase() ?? "";
+  const [, setLocation] = useLocation();
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const logoutMutation = useLogout();
 
   const [inputCode, setInputCode] = useState("");
   const [submittedCode, setSubmittedCode] = useState(urlCode);
@@ -227,26 +231,44 @@ export default function TableViewPage() {
     if (c.length >= 4) setSubmittedCode(c);
   };
 
+  const handleLogout = () => {
+    logoutMutation.mutate(undefined, {
+      onSuccess: () => {
+        queryClient.clear();
+        setLocation("/");
+      },
+    });
+  };
+
   return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-5xl mx-auto px-4 sm:px-8 py-12">
-        <div className="flex items-center gap-4 mb-10">
-          <div className="h-12 w-12 rounded-2xl bg-primary flex items-center justify-center shadow-lg shadow-primary/30">
-            <span className="text-white text-xl font-bold">♣</span>
+    <div className="min-h-screen bg-background flex flex-col">
+      <header className="border-b border-white/5 bg-background/80 backdrop-blur-sm">
+        <div className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-primary to-cyan-400 flex items-center justify-center shadow-lg shadow-primary/20">
+              <span className="text-white text-base font-bold">♣</span>
+            </div>
+            <div>
+              <span className="font-display font-bold text-lg text-foreground">BrydżTurniej</span>
+              <span className="text-muted-foreground text-sm ml-2">/ Widok stołu</span>
+            </div>
           </div>
-          <div>
-            <h1 className="text-2xl font-display font-bold text-foreground">BrydżTurniej</h1>
-            <p className="text-sm text-muted-foreground">Widok stołu</p>
-          </div>
-          <div className="ml-auto">
-            <Link href="/">
-              <Button variant="ghost" size="sm">
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Strona główna
-              </Button>
-            </Link>
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="sm" onClick={() => setLocation("/home")}>
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Wróć
+            </Button>
+            <span className="text-sm text-muted-foreground hidden sm:block">
+              {user?.fullName}
+            </span>
+            <Button variant="ghost" size="sm" onClick={handleLogout} isLoading={logoutMutation.isPending}>
+              <LogOut className="h-4 w-4" />
+            </Button>
           </div>
         </div>
+      </header>
+
+      <div className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-8 py-12">
 
         {!submittedCode ? (
           <div className="max-w-md mx-auto">

@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLogin, useRegister, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Swords, LogIn, UserPlus, TableProperties, Trophy } from "lucide-react";
+import { Swords, LogIn, UserPlus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,7 +22,6 @@ const registerSchema = z.object({
   username: z.string().min(3, "Min. 3 znaki").regex(/^[a-zA-Z0-9_]+$/, "Tylko litery, cyfry i _"),
   email: z.string().email("Nieprawidłowy adres email"),
   password: z.string().min(6, "Hasło musi mieć co najmniej 6 znaków"),
-  role: z.enum(["organizer", "player"]),
 });
 
 type LoginForm = z.infer<typeof loginSchema>;
@@ -38,31 +37,16 @@ export default function Landing() {
   const registerMutation = useRegister();
 
   const loginForm = useForm<LoginForm>({ resolver: zodResolver(loginSchema) });
-  const registerForm = useForm<RegisterForm>({
-    resolver: zodResolver(registerSchema),
-    defaultValues: { role: "organizer" },
-  });
-
-  const openRegister = (role: "organizer" | "player") => {
-    registerForm.reset({ role });
-    setGlobalError(null);
-    setModalMode("register");
-  };
-
-  const openLogin = () => {
-    loginForm.reset();
-    setGlobalError(null);
-    setModalMode("login");
-  };
+  const registerForm = useForm<RegisterForm>({ resolver: zodResolver(registerSchema) });
 
   const onLogin = (data: LoginForm) => {
     setGlobalError(null);
     loginMutation.mutate(
       { data },
       {
-        onSuccess: (resp) => {
+        onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
-          setLocation(resp.user.role === "player" ? "/stol" : "/tournaments");
+          setLocation("/home");
         },
         onError: (err: any) => {
           setGlobalError(err.error || "Wystąpił błąd podczas logowania");
@@ -76,9 +60,9 @@ export default function Landing() {
     registerMutation.mutate(
       { data },
       {
-        onSuccess: (resp) => {
+        onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
-          setLocation(resp.user.role === "player" ? "/stol" : "/tournaments");
+          setLocation("/home");
         },
         onError: (err: any) => {
           setGlobalError(err.error || "Wystąpił błąd podczas rejestracji");
@@ -86,8 +70,6 @@ export default function Landing() {
       }
     );
   };
-
-  const selectedRole = registerForm.watch("role");
 
   return (
     <div className="relative min-h-screen overflow-hidden flex flex-col items-center justify-center">
@@ -121,46 +103,25 @@ export default function Landing() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl mx-auto pt-6">
-            <div className="glass-panel rounded-2xl p-6 text-left border border-white/10 hover:border-primary/30 transition-all duration-300 cursor-pointer group"
-              onClick={() => openRegister("organizer")}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-8">
+            <Button
+              size="lg"
+              onClick={() => { setGlobalError(null); setModalMode("login"); }}
+              className="w-full sm:w-auto min-w-[200px] text-lg font-semibold h-14"
             >
-              <div className="h-12 w-12 rounded-xl bg-primary/20 border border-primary/30 flex items-center justify-center mb-4 group-hover:bg-primary/30 transition-colors">
-                <Trophy className="h-6 w-6 text-primary" />
-              </div>
-              <h3 className="font-bold text-lg text-foreground mb-1">Jestem organizatorem</h3>
-              <p className="text-sm text-muted-foreground mb-4">Tworzę turnieje, zarządzam stołami i przypisuję graczy.</p>
-              <Button size="sm" className="w-full">
-                <UserPlus className="mr-2 h-4 w-4" />
-                Utwórz konto
-              </Button>
-            </div>
-
-            <div className="glass-panel rounded-2xl p-6 text-left border border-white/10 hover:border-cyan-500/30 transition-all duration-300 cursor-pointer group"
-              onClick={() => openRegister("player")}
+              <LogIn className="mr-2 h-5 w-5" />
+              Zaloguj się
+            </Button>
+            <Button
+              variant="glass"
+              size="lg"
+              onClick={() => { setGlobalError(null); setModalMode("register"); }}
+              className="w-full sm:w-auto min-w-[200px] text-lg font-semibold h-14"
             >
-              <div className="h-12 w-12 rounded-xl bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center mb-4 group-hover:bg-cyan-500/30 transition-colors">
-                <TableProperties className="h-6 w-6 text-cyan-400" />
-              </div>
-              <h3 className="font-bold text-lg text-foreground mb-1">Jestem przy stole</h3>
-              <p className="text-sm text-muted-foreground mb-4">Dołączam do turnieju kodem — chcę zobaczyć kto siedzi przy moim stole.</p>
-              <Button size="sm" variant="secondary" className="w-full">
-                <TableProperties className="mr-2 h-4 w-4" />
-                Dołącz kodem
-              </Button>
-            </div>
+              <UserPlus className="mr-2 h-5 w-5" />
+              Utwórz konto
+            </Button>
           </div>
-
-          <div className="flex items-center gap-4 max-w-xs mx-auto">
-            <div className="h-px flex-1 bg-white/10" />
-            <span className="text-xs text-muted-foreground uppercase tracking-widest">mam już konto</span>
-            <div className="h-px flex-1 bg-white/10" />
-          </div>
-
-          <Button variant="ghost" size="lg" onClick={openLogin} className="text-muted-foreground hover:text-foreground">
-            <LogIn className="mr-2 h-5 w-5" />
-            Zaloguj się
-          </Button>
         </motion.div>
       </div>
 
@@ -200,7 +161,7 @@ export default function Landing() {
             Nie masz konta?{" "}
             <button
               type="button"
-              onClick={() => openRegister("organizer")}
+              onClick={() => { setModalMode("register"); setGlobalError(null); }}
               className="text-primary hover:underline font-medium"
             >
               Zarejestruj się
@@ -214,7 +175,7 @@ export default function Landing() {
         isOpen={modalMode === "register"}
         onClose={() => { setModalMode("none"); setGlobalError(null); }}
         title="Utwórz konto"
-        description="Wybierz swoją rolę i wypełnij dane."
+        description="Wypełnij dane, aby dołączyć do BrydżTurniej."
       >
         <form onSubmit={registerForm.handleSubmit(onRegister)} className="space-y-5 mt-4">
           {globalError && (
@@ -222,37 +183,7 @@ export default function Landing() {
               {globalError}
             </div>
           )}
-
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => registerForm.setValue("role", "organizer")}
-              className={`rounded-xl border p-3 text-left transition-all duration-200 ${
-                selectedRole === "organizer"
-                  ? "border-primary bg-primary/10 text-foreground"
-                  : "border-white/10 bg-secondary/30 text-muted-foreground hover:border-white/20"
-              }`}
-            >
-              <Trophy className="h-5 w-5 mb-1.5" />
-              <div className="text-sm font-semibold">Organizator</div>
-              <div className="text-xs opacity-70">Tworzę turnieje</div>
-            </button>
-            <button
-              type="button"
-              onClick={() => registerForm.setValue("role", "player")}
-              className={`rounded-xl border p-3 text-left transition-all duration-200 ${
-                selectedRole === "player"
-                  ? "border-cyan-500 bg-cyan-500/10 text-foreground"
-                  : "border-white/10 bg-secondary/30 text-muted-foreground hover:border-white/20"
-              }`}
-            >
-              <TableProperties className="h-5 w-5 mb-1.5" />
-              <div className="text-sm font-semibold">Gracz</div>
-              <div className="text-xs opacity-70">Dołączam kodem</div>
-            </button>
-          </div>
-
-          <div className="space-y-4 pt-1">
+          <div className="space-y-4">
             <Input
               placeholder="Imię i nazwisko"
               {...registerForm.register("fullName")}
@@ -278,14 +209,14 @@ export default function Landing() {
           </div>
 
           <Button type="submit" className="w-full" isLoading={registerMutation.isPending}>
-            {selectedRole === "player" ? "Utwórz konto gracza" : "Utwórz konto organizatora"}
+            Utwórz konto
           </Button>
 
           <p className="text-center text-sm text-muted-foreground mt-4">
             Masz już konto?{" "}
             <button
               type="button"
-              onClick={openLogin}
+              onClick={() => { setModalMode("login"); setGlobalError(null); }}
               className="text-primary hover:underline font-medium"
             >
               Zaloguj się

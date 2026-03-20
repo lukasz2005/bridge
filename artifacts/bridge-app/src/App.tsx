@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from "@/hooks/use-auth";
 
 // Pages
 import Landing from "@/pages/landing";
+import Home from "@/pages/home";
 import Tournaments from "@/pages/tournaments";
 import TournamentDetail from "@/pages/tournament-detail";
 import Players from "@/pages/players";
@@ -35,19 +36,9 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
   return <Component />;
 }
 
-function RoleRedirect() {
-  const { user } = useAuth();
-  const [, setLocation] = useLocation();
-  if (user?.role === "player") {
-    setLocation("/stol");
-  } else {
-    setLocation("/tournaments");
-  }
-  return null;
-}
-
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
+  const [, setLocation] = useLocation();
 
   if (isLoading) {
     return (
@@ -59,7 +50,18 @@ function Router() {
 
   return (
     <Switch>
-      <Route path="/" component={isAuthenticated ? RoleRedirect : Landing} />
+      <Route path="/">
+        {() => {
+          if (isAuthenticated) {
+            setLocation("/home");
+            return null;
+          }
+          return <Landing />;
+        }}
+      </Route>
+      <Route path="/home">
+        {() => <ProtectedRoute component={Home} />}
+      </Route>
       <Route path="/tournaments">
         {() => <ProtectedRoute component={Tournaments} />}
       </Route>
