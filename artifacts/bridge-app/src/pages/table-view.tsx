@@ -7,16 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/use-auth";
 
-function VulnBadge({ vuln }: { vuln: string }) {
-  const map: Record<string, { label: string; cls: string }> = {
-    none: { label: "Obie po", cls: "bg-slate-500/20 text-slate-300 border-slate-500/30" },
-    ns: { label: "NS przed", cls: "bg-blue-500/20 text-blue-300 border-blue-500/30" },
-    ew: { label: "EW przed", cls: "bg-orange-500/20 text-orange-300 border-orange-500/30" },
-    both: { label: "Obie przed", cls: "bg-red-500/20 text-red-300 border-red-500/30" },
-  };
-  const info = map[vuln] ?? { label: vuln, cls: "bg-secondary/50 text-muted-foreground border-white/10" };
-  return <span className={`text-xs font-medium px-2 py-0.5 rounded border ${info.cls}`}>{info.label}</span>;
-}
+
 
 function TableCard({
   tableNumber,
@@ -180,7 +171,6 @@ function RoundInfoPanel({ tournamentId, currentRound, tableNames }: {
                   <div key={d.dealNumber} className="bg-secondary/60 border border-white/5 rounded-lg px-3 py-1.5 text-xs flex items-center gap-2">
                     <span className="font-mono text-muted-foreground">#{d.absoluteBoardNumber}</span>
                     <span className="text-foreground font-medium">Rozdaje: <span className="text-primary font-bold">{d.dealer}</span></span>
-                    <VulnBadge vuln={d.vulnerability} />
                   </div>
                 ))}
               </div>
