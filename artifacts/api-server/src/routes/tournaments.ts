@@ -11,6 +11,19 @@ function generateJoinCode(): string {
   return Math.random().toString(36).substring(2, 8).toUpperCase();
 }
 
+async function getTableOccupancy(tournamentId: string, tableNumber: number, excludePlayerId?: string) {
+  const players = await db
+    .select()
+    .from(tournamentPlayersTable)
+    .where(
+      and(
+        eq(tournamentPlayersTable.tournamentId, tournamentId),
+        eq(tournamentPlayersTable.tableNumber, tableNumber),
+      ),
+    );
+  return excludePlayerId ? players.filter((p) => p.playerId !== excludePlayerId) : players;
+}
+
 router.get("/join/:code", requireAuth, async (req, res) => {
   const { code } = req.params;
 
@@ -116,6 +129,28 @@ router.delete("/tournaments/:id", requireAuth, async (req, res) => {
   res.json({ success: true });
 });
 
+router.put("/tournaments/:id/table-names", requireAuth, async (req, res) => {
+  const { id } = req.params;
+  const parsed = z.record(z.string(), z.string()).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Nieprawidłowy format nazw stołów" });
+    return;
+  }
+
+  const [tournament] = await db
+    .update(tournamentsTable)
+    .set({ tableNames: parsed.data })
+    .where(eq(tournamentsTable.id, id))
+    .returning();
+
+  if (!tournament) {
+    res.status(404).json({ error: "Turniej nie znaleziony" });
+    return;
+  }
+
+  res.json({ tableNames: tournament.tableNames });
+});
+
 router.post("/tournaments/:id/players", requireAuth, async (req, res) => {
   const { id } = req.params;
   const { playerId, tableNumber, side } = req.body;
@@ -123,6 +158,23 @@ router.post("/tournaments/:id/players", requireAuth, async (req, res) => {
   if (!playerId) {
     res.status(400).json({ error: "Brak identyfikatora gracza" });
     return;
+  }
+
+  if (tableNumber != null) {
+    const atTable = await getTableOccupancy(id, tableNumber);
+
+    if (atTable.length >= 4) {
+      res.status(409).json({ error: "Ten stół jest już pełny (max 4 graczy: 2 NS + 2 EW)" });
+      return;
+    }
+
+    if (side) {
+      const atSide = atTable.filter((p) => p.side === side);
+      if (atSide.length >= 2) {
+        res.status(409).json({ error: `Strona ${side} przy tym stole jest już zajęta (max 2 graczy)` });
+        return;
+      }
+    }
   }
 
   const [tp] = await db
@@ -136,6 +188,23 @@ router.post("/tournaments/:id/players", requireAuth, async (req, res) => {
 router.put("/tournaments/:id/players/:playerId", requireAuth, async (req, res) => {
   const { id, playerId } = req.params;
   const { tableNumber, side } = req.body;
+
+  if (tableNumber != null) {
+    const atTable = await getTableOccupancy(id, tableNumber, playerId);
+
+    if (atTable.length >= 4) {
+      res.status(409).json({ error: "Ten stół jest już pełny (max 4 graczy: 2 NS + 2 EW)" });
+      return;
+    }
+
+    if (side) {
+      const atSide = atTable.filter((p) => p.side === side);
+      if (atSide.length >= 2) {
+        res.status(409).json({ error: `Strona ${side} przy tym stole jest już zajęta (max 2 graczy)` });
+        return;
+      }
+    }
+  }
 
   const [tp] = await db
     .update(tournamentPlayersTable)

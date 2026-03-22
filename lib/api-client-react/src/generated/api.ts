@@ -30,6 +30,7 @@ import type {
   TournamentDetail,
   TournamentPlayer,
   TournamentPublic,
+  UpdateTableNamesRequest,
   UpdateTournamentPlayerRequest,
   UpsertPlayerRequest,
   UserProfile,
@@ -1450,4 +1451,62 @@ export const useJoinTournament = <
   };
   query.queryKey = queryOptions.queryKey;
   return query;
+};
+
+export const getUpdateTableNamesUrl = (id: string) => {
+  return `/api/tournaments/${id}/table-names`;
+};
+
+export const updateTableNames = async (
+  id: string,
+  updateTableNamesRequest: UpdateTableNamesRequest,
+  options?: RequestInit,
+): Promise<{ tableNames: Record<string, string> }> => {
+  return customFetch<{ tableNames: Record<string, string> }>(
+    getUpdateTableNamesUrl(id),
+    {
+      ...options,
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(updateTableNamesRequest),
+    },
+  );
+};
+
+export type UpdateTableNamesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateTableNames>>
+>;
+export type UpdateTableNamesMutationBody = BodyType<UpdateTableNamesRequest>;
+export type UpdateTableNamesMutationError = ErrorType<unknown>;
+
+export const useUpdateTableNames = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTableNames>>,
+    TError,
+    { id: string; data: BodyType<UpdateTableNamesRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateTableNames>>,
+  TError,
+  { id: string; data: BodyType<UpdateTableNamesRequest> },
+  TContext
+> => {
+  const { mutation: mutationOptions, request: requestOptions } = options ?? {};
+  const mutationKey = ["updateTableNames"];
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateTableNames>>,
+    { id: string; data: BodyType<UpdateTableNamesRequest> }
+  > = ({ id, data }) => {
+    return updateTableNames(id, data, requestOptions);
+  };
+  return useMutation({
+    mutationKey,
+    mutationFn,
+    ...mutationOptions,
+  });
 };

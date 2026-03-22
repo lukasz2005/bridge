@@ -16,6 +16,7 @@ export interface TournamentPublic {
   dealsPerRound: number;
   scoringMode: string;
   joinCode: string;
+  tableNames: Record<string, string>;
   players: TournamentPlayer[];
 }
 export interface HealthStatus {
@@ -82,6 +83,7 @@ export interface Tournament {
   scoringMode: string;
   joinCode: string;
   organizerId: string;
+  tableNames: Record<string, string>;
   createdAt: string;
 }
 
@@ -105,8 +107,13 @@ export interface TournamentDetail {
   scoringMode: string;
   joinCode: string;
   organizerId: string;
+  tableNames: Record<string, string>;
   createdAt: string;
   players: TournamentPlayer[];
+}
+
+export interface UpdateTableNamesRequest {
+  [tableNumber: string]: string;
 }
 
 export interface AddTournamentPlayerRequest {

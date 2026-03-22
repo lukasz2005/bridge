@@ -14,6 +14,7 @@ export const tournamentsTable = pgTable("tournaments", {
   scoringMode: varchar("scoring_mode", { enum: ["imp_table", "matchpoints"] }).notNull().default("imp_table"),
   joinCode: varchar("join_code").unique().notNull(),
   organizerId: varchar("organizer_id").notNull(),
+  tableNames: jsonb("table_names").$type<Record<string, string>>().default({}).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
