@@ -91,6 +91,24 @@ Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used b
 
 Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
 
+### `artifacts/bridge-app` (`@workspace/bridge-app`)
+
+React + Vite frontend for the Bridge Tournament Manager. Key pages:
+- `/` — Landing page (login/register)
+- `/home` — Dashboard after login
+- `/tournaments` — Tournament list + creation
+- `/tournaments/:id` — Tournament detail with tabs: "Stoły" (tables setup) and "Plan rund" (round plan)
+- `/stol` or `/stol/:code` — Table view for players (join by code)
+
+Features implemented (Stage 1 & 2):
+- Authentication (register/login/logout)
+- Player management (CRUD)
+- Tournament management: create, start (Rozpocznij), finish (Zakończ)
+- Mitchell movement round generation: NS stays, EW rotates each round
+- Odd table count support: bye pair handled per round
+- Round plan view with deal info: dealer (N/E/S/W) and vulnerability (standard cycle 1-16)
+- Table view for players: shows current round assignments and deal info
+
 ### `scripts` (`@workspace/scripts`)
 
 Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.

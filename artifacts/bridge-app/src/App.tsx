@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -20,6 +21,12 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
   const { isAuthenticated, isLoading } = useAuth();
   const [, setLocation] = useLocation();
 
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      setLocation("/");
+    }
+  }, [isLoading, isAuthenticated, setLocation]);
+
   if (isLoading) {
     return (
       <div className="min-h-screen w-full flex items-center justify-center bg-background">
@@ -29,16 +36,21 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
   }
 
   if (!isAuthenticated) {
-    setLocation("/");
     return null;
   }
 
   return <Component />;
 }
 
-function Router() {
+function HomeRedirect() {
   const { isAuthenticated, isLoading } = useAuth();
   const [, setLocation] = useLocation();
+
+  useEffect(() => {
+    if (!isLoading && isAuthenticated) {
+      setLocation("/home");
+    }
+  }, [isLoading, isAuthenticated, setLocation]);
 
   if (isLoading) {
     return (
@@ -48,16 +60,15 @@ function Router() {
     );
   }
 
+  if (isAuthenticated) return null;
+  return <Landing />;
+}
+
+function Router() {
   return (
     <Switch>
       <Route path="/">
-        {() => {
-          if (isAuthenticated) {
-            setLocation("/home");
-            return null;
-          }
-          return <Landing />;
-        }}
+        {() => <HomeRedirect />}
       </Route>
       <Route path="/home">
         {() => <ProtectedRoute component={Home} />}
