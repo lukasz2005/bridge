@@ -72,11 +72,13 @@ router.post("/auth/login", async (req, res) => {
 
 router.post("/auth/logout", (req, res) => {
   req.session.destroy(() => {
+    res.clearCookie("connect.sid");
     res.json({ success: true });
   });
 });
 
 router.get("/auth/me", requireAuth, (req, res) => {
+  res.set("Cache-Control", "no-store");
   res.json(sanitizeUser(req.user as any));
 });
 
