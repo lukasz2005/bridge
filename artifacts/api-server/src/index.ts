@@ -22,14 +22,19 @@ async function runMigrations() {
     await client.query(`ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS table_names jsonb NOT NULL DEFAULT '{}'::jsonb`);
     await client.query(`ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS current_round integer`);
     await client.query(`ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS vulnerability_mode varchar NOT NULL DEFAULT 'standard'`);
+    await client.query(`ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS custom_vulnerability_map jsonb NOT NULL DEFAULT '{}'::jsonb`);
     await client.query(`
       CREATE TABLE IF NOT EXISTS tournament_rounds (
         id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
         tournament_id varchar NOT NULL,
         round_number integer NOT NULL,
+        paused_ew_player1_id varchar,
+        paused_ew_player2_id varchar,
         created_at timestamptz NOT NULL DEFAULT now()
       )
     `);
+    await client.query(`ALTER TABLE tournament_rounds ADD COLUMN IF NOT EXISTS paused_ew_player1_id varchar`);
+    await client.query(`ALTER TABLE tournament_rounds ADD COLUMN IF NOT EXISTS paused_ew_player2_id varchar`);
     await client.query(`
       CREATE TABLE IF NOT EXISTS round_table_assignments (
         id varchar PRIMARY KEY DEFAULT gen_random_uuid(),

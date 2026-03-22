@@ -3,6 +3,9 @@ import { boolean, integer, jsonb, pgTable, timestamp, varchar } from "drizzle-or
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
+export type VulnerabilityValue = "none" | "ns" | "ew" | "both";
+export type VulnerabilityMap = Record<string, VulnerabilityValue>;
+
 export const tournamentsTable = pgTable("tournaments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: varchar("name").notNull(),
@@ -12,7 +15,8 @@ export const tournamentsTable = pgTable("tournaments", {
   roundCount: integer("round_count").notNull(),
   dealsPerRound: integer("deals_per_round").notNull().default(4),
   scoringMode: varchar("scoring_mode", { enum: ["imp_table", "matchpoints"] }).notNull().default("imp_table"),
-  vulnerabilityMode: varchar("vulnerability_mode", { enum: ["standard", "all_none"] }).notNull().default("standard"),
+  vulnerabilityMode: varchar("vulnerability_mode", { enum: ["standard", "all_none", "manual"] }).notNull().default("standard"),
+  customVulnerabilityMap: jsonb("custom_vulnerability_map").$type<VulnerabilityMap>().default({}).notNull(),
   joinCode: varchar("join_code").unique().notNull(),
   organizerId: varchar("organizer_id").notNull(),
   tableNames: jsonb("table_names").$type<Record<string, string>>().default({}).notNull(),
@@ -34,6 +38,8 @@ export const tournamentRoundsTable = pgTable("tournament_rounds", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   tournamentId: varchar("tournament_id").notNull(),
   roundNumber: integer("round_number").notNull(),
+  pausedEwPlayer1Id: varchar("paused_ew_player1_id"),
+  pausedEwPlayer2Id: varchar("paused_ew_player2_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -63,7 +69,7 @@ export const createTournamentSchema = z.object({
   roundCount: z.number().int().min(1).max(30),
   dealsPerRound: z.number().int().min(1).max(16),
   scoringMode: z.enum(["imp_table", "matchpoints"]),
-  vulnerabilityMode: z.enum(["standard", "all_none"]).optional().default("standard"),
+  vulnerabilityMode: z.enum(["standard", "all_none", "manual"]).optional().default("standard"),
 });
 
 export type Tournament = typeof tournamentsTable.$inferSelect;
