@@ -49,7 +49,7 @@ export default function Landing() {
           setLocation("/home");
         },
         onError: (err: any) => {
-          setGlobalError(err.error || "Wystąpił błąd podczas logowania");
+          setGlobalError(err?.data?.error || err?.message || "Wystąpił błąd podczas logowania");
         },
       }
     );
@@ -65,7 +65,7 @@ export default function Landing() {
           setLocation("/home");
         },
         onError: (err: any) => {
-          setGlobalError(err.error || "Wystąpił błąd podczas rejestracji");
+          setGlobalError(err?.data?.error || err?.message || "Wystąpił błąd podczas rejestracji");
         },
       }
     );
