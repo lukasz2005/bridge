@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Trophy, Users, LogOut, Swords, LayoutDashboard } from "lucide-react";
+import { Trophy, Users, LogOut, Swords, LayoutDashboard, TableProperties } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useLogout } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
