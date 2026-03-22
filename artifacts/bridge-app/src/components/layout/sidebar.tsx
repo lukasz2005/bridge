@@ -24,6 +24,7 @@ export function Sidebar() {
     { href: "/home", label: "Strona główna", icon: LayoutDashboard },
     { href: "/tournaments", label: "Turnieje", icon: Trophy },
     { href: "/players", label: "Baza graczy", icon: Users },
+    { href: "/stol", label: "Widok stołu", icon: TableProperties },
   ];
 
   return (

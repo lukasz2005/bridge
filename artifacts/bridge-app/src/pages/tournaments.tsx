@@ -22,7 +22,7 @@ const createTournamentSchema = z.object({
   tableCount: z.coerce.number().int().min(1).max(20),
   roundCount: z.coerce.number().int().min(1).max(30),
   dealsPerRound: z.coerce.number().int().min(1).max(16),
-  scoringMode: z.enum(["imp_table", "matchpoints"]),
+  scoringMode: z.literal("imp_table"),
   vulnerabilityMode: z.enum(["standard", "all_none"]),
 });
 
@@ -161,30 +161,17 @@ export default function Tournaments() {
               />
             </div>
             
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="text-sm font-medium text-foreground mb-1.5 block">Format</label>
-                <Select
-                  {...form.register("format")}
-                  options={[
-                    { label: "Pary", value: "pairs" },
-                    { label: "Indywidualny", value: "individual" },
-                    { label: "Mieszany", value: "mixed" },
-                  ]}
-                  error={form.formState.errors.format?.message}
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium text-foreground mb-1.5 block">System punktacji</label>
-                <Select
-                  {...form.register("scoringMode")}
-                  options={[
-                    { label: "IMP stołowe", value: "imp_table" },
-                    { label: "Maxy (Matchpoints)", value: "matchpoints" },
-                  ]}
-                  error={form.formState.errors.scoringMode?.message}
-                />
-              </div>
+            <div>
+              <label className="text-sm font-medium text-foreground mb-1.5 block">Format</label>
+              <Select
+                {...form.register("format")}
+                options={[
+                  { label: "Pary", value: "pairs" },
+                  { label: "Indywidualny", value: "individual" },
+                  { label: "Mieszany", value: "mixed" },
+                ]}
+                error={form.formState.errors.format?.message}
+              />
             </div>
 
             <div className="grid grid-cols-3 gap-4">
