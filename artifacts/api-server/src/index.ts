@@ -19,10 +19,9 @@ if (Number.isNaN(port) || port <= 0) {
 async function runMigrations() {
   const client = await pool.connect();
   try {
-    await client.query(`
-      ALTER TABLE tournaments
-      ADD COLUMN IF NOT EXISTS table_names jsonb NOT NULL DEFAULT '{}'::jsonb
-    `);
+    await client.query(`ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS table_names jsonb NOT NULL DEFAULT '{}'::jsonb`);
+    await client.query(`ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS current_round integer`);
+    await client.query(`ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS vulnerability_mode varchar NOT NULL DEFAULT 'standard'`);
     logger.info("Migrations applied");
   } catch (err) {
     logger.warn({ err }, "Migration warning (non-fatal)");

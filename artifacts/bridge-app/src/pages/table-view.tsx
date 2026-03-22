@@ -1,28 +1,46 @@
 import { useState } from "react";
 import { useRoute, useLocation, Link } from "wouter";
-import { useJoinTournament, useLogout } from "@workspace/api-client-react";
+import { useJoinTournament, useGetTournamentRounds, useLogout } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Users, Hash, RefreshCw, ArrowLeft, LogOut } from "lucide-react";
+import { Users, Hash, RefreshCw, ArrowLeft, LogOut, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/use-auth";
 
+function VulnBadge({ vuln }: { vuln: string }) {
+  const map: Record<string, { label: string; cls: string }> = {
+    none: { label: "Obie po", cls: "bg-slate-500/20 text-slate-300 border-slate-500/30" },
+    ns: { label: "NS przed", cls: "bg-blue-500/20 text-blue-300 border-blue-500/30" },
+    ew: { label: "EW przed", cls: "bg-orange-500/20 text-orange-300 border-orange-500/30" },
+    both: { label: "Obie przed", cls: "bg-red-500/20 text-red-300 border-red-500/30" },
+  };
+  const info = map[vuln] ?? { label: vuln, cls: "bg-secondary/50 text-muted-foreground border-white/10" };
+  return <span className={`text-xs font-medium px-2 py-0.5 rounded border ${info.cls}`}>{info.label}</span>;
+}
+
 function TableCard({
   tableNumber,
+  tableName,
   ns,
   ew,
+  isHighlighted,
 }: {
   tableNumber: number;
+  tableName?: string;
   ns: { fullName: string; nickname?: string | null }[];
   ew: { fullName: string; nickname?: string | null }[];
+  isHighlighted?: boolean;
 }) {
   return (
-    <div className="glass-panel rounded-2xl p-6 border border-white/10">
+    <div className={`glass-panel rounded-2xl p-6 border ${isHighlighted ? "border-primary/50 ring-1 ring-primary/30" : "border-white/10"}`}>
       <div className="flex items-center gap-3 mb-5">
-        <div className="h-10 w-10 rounded-xl bg-primary/20 flex items-center justify-center border border-primary/30">
+        <div className={`h-10 w-10 rounded-xl ${isHighlighted ? "bg-primary/30 border-primary/50" : "bg-primary/20 border-primary/30"} flex items-center justify-center border`}>
           <span className="font-mono font-bold text-primary text-lg">{tableNumber}</span>
         </div>
-        <h3 className="text-lg font-bold text-foreground">Stół {tableNumber}</h3>
+        <div>
+          <h3 className="text-lg font-bold text-foreground">{tableName || `Stół ${tableNumber}`}</h3>
+          {isHighlighted && <div className="text-xs text-primary/80">Twój stół</div>}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4">
@@ -62,6 +80,88 @@ function TableCard({
   );
 }
 
+function RoundInfoPanel({ tournamentId, currentRound, tableNames }: {
+  tournamentId: string;
+  currentRound: number;
+  tableNames: Record<string, string>;
+}) {
+  const { data: roundsData } = useGetTournamentRounds(tournamentId);
+  const round = roundsData?.rounds.find((r) => r.roundNumber === currentRound);
+
+  if (!roundsData || !round) return null;
+
+  return (
+    <div className="mb-8">
+      <div className="flex items-center gap-3 mb-4">
+        <CalendarDays className="h-5 w-5 text-primary" />
+        <h2 className="text-xl font-bold text-foreground">
+          Runda {currentRound} z {roundsData.rounds.length}
+        </h2>
+        <span className="bg-green-500/20 text-green-400 text-xs font-medium px-2 py-0.5 rounded border border-green-500/20">● Trwa teraz</span>
+      </div>
+
+      <div className="space-y-4">
+        {round.tables.map((t) => (
+          <div key={t.tableNumber} className={`glass-panel rounded-2xl border overflow-hidden ${t.isBye ? "border-yellow-500/20" : "border-white/10"}`}>
+            <div className="flex items-center justify-between px-5 py-3 bg-secondary/40 border-b border-white/5">
+              <div className="flex items-center gap-3">
+                <div className="h-8 w-8 rounded-lg bg-primary/20 flex items-center justify-center border border-primary/30">
+                  <span className="font-mono font-bold text-primary text-sm">{t.tableNumber}</span>
+                </div>
+                <span className="font-semibold text-foreground">{tableNames[String(t.tableNumber)] || t.tableName}</span>
+                {t.isBye && <span className="text-xs text-yellow-400 border border-yellow-500/30 bg-yellow-500/10 px-2 py-0.5 rounded">niekompletny</span>}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-white/5">
+              <div className="p-4">
+                <div className="text-xs font-bold uppercase tracking-widest text-blue-400 mb-2">NS</div>
+                {t.nsPair.length === 0 ? (
+                  <p className="text-muted-foreground text-sm italic">Brak</p>
+                ) : (
+                  <ul className="space-y-1">
+                    {t.nsPair.map((p, i) => (
+                      <li key={i} className="text-sm font-medium text-foreground">
+                        {p.fullName}{p.nickname ? <span className="text-xs text-muted-foreground ml-1">({p.nickname})</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div className="p-4">
+                <div className="text-xs font-bold uppercase tracking-widest text-orange-400 mb-2">EW</div>
+                {t.ewPair.length === 0 ? (
+                  <p className="text-muted-foreground text-sm italic">Brak</p>
+                ) : (
+                  <ul className="space-y-1">
+                    {t.ewPair.map((p, i) => (
+                      <li key={i} className="text-sm font-medium text-foreground">
+                        {p.fullName}{p.nickname ? <span className="text-xs text-muted-foreground ml-1">({p.nickname})</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+
+            <div className="px-5 pb-4 pt-2 border-t border-white/5 bg-secondary/20">
+              <div className="flex flex-wrap gap-2">
+                {t.deals.map((d) => (
+                  <div key={d.dealNumber} className="bg-secondary/60 border border-white/5 rounded-lg px-3 py-1.5 text-xs flex items-center gap-2">
+                    <span className="font-mono text-muted-foreground">#{d.absoluteBoardNumber}</span>
+                    <span className="text-foreground font-medium">Rozdaje: <span className="text-primary font-bold">{d.dealer}</span></span>
+                    <VulnBadge vuln={d.vulnerability} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function TournamentView({ code }: { code: string }) {
   const { data: tournament, isLoading, isError, refetch, isFetching } = useJoinTournament(code);
 
@@ -95,26 +195,6 @@ function TournamentView({ code }: { code: string }) {
     );
   }
 
-  const tables: Map<number, { ns: typeof tournament.players; ew: typeof tournament.players }> = new Map();
-
-  for (let i = 1; i <= tournament.tableCount; i++) {
-    tables.set(i, { ns: [], ew: [] });
-  }
-
-  for (const tp of tournament.players) {
-    if (tp.tableNumber) {
-      const table = tables.get(tp.tableNumber) ?? { ns: [], ew: [] };
-      if (tp.side === "NS") {
-        table.ns.push(tp);
-      } else if (tp.side === "EW") {
-        table.ew.push(tp);
-      } else {
-        table.ns.push(tp);
-      }
-      tables.set(tp.tableNumber, table);
-    }
-  }
-
   const formatLabel = (f: string) => {
     if (f === "pairs") return "Pary";
     if (f === "individual") return "Indywidualny";
@@ -133,6 +213,25 @@ function TournamentView({ code }: { code: string }) {
     if (s === "finished") return "Zakończony";
     return s;
   };
+
+  const isActive = tournament.status === "active";
+  const currentRound = tournament.currentRound ?? 1;
+  const tableNamesMap = (tournament.tableNames ?? {}) as Record<string, string>;
+
+  // Build initial seat map (for non-active view)
+  const tables: Map<number, { ns: typeof tournament.players; ew: typeof tournament.players }> = new Map();
+  for (let i = 1; i <= tournament.tableCount; i++) {
+    tables.set(i, { ns: [], ew: [] });
+  }
+  for (const tp of tournament.players) {
+    if (tp.tableNumber) {
+      const table = tables.get(tp.tableNumber) ?? { ns: [], ew: [] };
+      if (tp.side === "NS") table.ns.push(tp);
+      else if (tp.side === "EW") table.ew.push(tp);
+      else table.ns.push(tp);
+      tables.set(tp.tableNumber, table);
+    }
+  }
 
   return (
     <div>
@@ -153,10 +252,17 @@ function TournamentView({ code }: { code: string }) {
               <span className={`rounded-lg px-3 py-1.5 font-medium ${
                 tournament.status === "active"
                   ? "bg-green-500/20 text-green-400 border border-green-500/20"
+                  : tournament.status === "finished"
+                  ? "bg-secondary/50 border border-white/5 text-muted-foreground"
                   : "bg-secondary/50 border border-white/5 text-muted-foreground"
               }`}>
                 {statusLabel(tournament.status)}
               </span>
+              {isActive && (
+                <span className="bg-primary/10 border border-primary/20 rounded-lg px-3 py-1.5 text-primary font-medium">
+                  Runda {currentRound}/{tournament.roundCount}
+                </span>
+              )}
             </div>
           </div>
           <div className="flex items-center gap-3 shrink-0">
@@ -164,25 +270,35 @@ function TournamentView({ code }: { code: string }) {
               <div className="text-xs text-primary/70 uppercase tracking-wider mb-0.5">Kod</div>
               <div className="font-mono text-xl font-bold text-primary tracking-widest">{tournament.joinCode}</div>
             </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => refetch()}
-              isLoading={isFetching}
-              title="Odśwież"
-            >
+            <Button variant="ghost" size="icon" onClick={() => refetch()} isLoading={isFetching} title="Odśwież">
               <RefreshCw className="h-4 w-4" />
             </Button>
           </div>
         </div>
       </div>
 
+      {/* Active tournament: show current round plan */}
+      {isActive && (
+        <RoundInfoPanel
+          tournamentId={tournament.id}
+          currentRound={currentRound}
+          tableNames={tableNamesMap}
+        />
+      )}
+
+      {/* Static seating (always visible) */}
       <div className="flex items-center gap-3 mb-6">
         <Users className="h-5 w-5 text-muted-foreground" />
         <h2 className="text-xl font-bold text-foreground">
-          Rozmieszczenie przy stołach ({tournament.players.filter((p) => p.tableNumber).length} z {tournament.players.length} graczy)
+          {isActive ? "Stałe rozmieszczenie (NS)" : `Rozmieszczenie przy stołach (${tournament.players.filter((p) => p.tableNumber).length} z ${tournament.players.length} graczy)`}
         </h2>
       </div>
+
+      {isActive && (
+        <p className="text-sm text-muted-foreground mb-4">
+          Poniżej widoczne są stałe miejsca NS. W każdej rundzie para EW rotuje do następnego stołu (plan powyżej).
+        </p>
+      )}
 
       {tables.size === 0 ? (
         <div className="glass-panel rounded-2xl p-10 text-center text-muted-foreground">
@@ -191,7 +307,13 @@ function TournamentView({ code }: { code: string }) {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {Array.from(tables.entries()).map(([tableNum, { ns, ew }]) => (
-            <TableCard key={tableNum} tableNumber={tableNum} ns={ns.map(tp => ({ fullName: tp.player?.fullName ?? "?", nickname: tp.player?.nickname }))} ew={ew.map(tp => ({ fullName: tp.player?.fullName ?? "?", nickname: tp.player?.nickname }))} />
+            <TableCard
+              key={tableNum}
+              tableNumber={tableNum}
+              tableName={tableNamesMap[String(tableNum)]}
+              ns={ns.map((tp) => ({ fullName: tp.player?.fullName ?? "?", nickname: tp.player?.nickname }))}
+              ew={ew.map((tp) => ({ fullName: tp.player?.fullName ?? "?", nickname: tp.player?.nickname }))}
+            />
           ))}
         </div>
       )}
@@ -258,9 +380,7 @@ export default function TableViewPage() {
               <ArrowLeft className="h-4 w-4 mr-2" />
               Wróć
             </Button>
-            <span className="text-sm text-muted-foreground hidden sm:block">
-              {user?.fullName}
-            </span>
+            <span className="text-sm text-muted-foreground hidden sm:block">{user?.fullName}</span>
             <Button variant="ghost" size="sm" onClick={handleLogout} isLoading={logoutMutation.isPending}>
               <LogOut className="h-4 w-4" />
             </Button>
@@ -269,7 +389,6 @@ export default function TableViewPage() {
       </header>
 
       <div className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-8 py-12">
-
         {!submittedCode ? (
           <div className="max-w-md mx-auto">
             <div className="glass-panel rounded-3xl p-10 text-center">
@@ -289,11 +408,7 @@ export default function TableViewPage() {
                   maxLength={8}
                   autoFocus
                 />
-                <Button
-                  type="submit"
-                  className="w-full"
-                  disabled={inputCode.trim().length < 4}
-                >
+                <Button type="submit" className="w-full" disabled={inputCode.trim().length < 4}>
                   Sprawdź stół
                 </Button>
               </form>

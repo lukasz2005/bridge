@@ -15,8 +15,10 @@ export interface TournamentPublic {
   roundCount: number;
   dealsPerRound: number;
   scoringMode: string;
+  vulnerabilityMode: string;
   joinCode: string;
   tableNames: Record<string, string>;
+  currentRound?: number | null;
   players: TournamentPlayer[];
 }
 export interface HealthStatus {
@@ -81,9 +83,11 @@ export interface Tournament {
   roundCount: number;
   dealsPerRound: number;
   scoringMode: string;
+  vulnerabilityMode: string;
   joinCode: string;
   organizerId: string;
   tableNames: Record<string, string>;
+  currentRound?: number | null;
   createdAt: string;
 }
 
@@ -105,9 +109,11 @@ export interface TournamentDetail {
   roundCount: number;
   dealsPerRound: number;
   scoringMode: string;
+  vulnerabilityMode: string;
   joinCode: string;
   organizerId: string;
   tableNames: Record<string, string>;
+  currentRound?: number | null;
   createdAt: string;
   players: TournamentPlayer[];
 }
@@ -134,4 +140,47 @@ export interface CreateTournamentRequest {
   roundCount: number;
   dealsPerRound: number;
   scoringMode: string;
+}
+
+export interface UpdateTournamentStatusRequest {
+  action: "start" | "finish";
+}
+
+export interface UpdateTournamentRoundRequest {
+  currentRound: number;
+}
+
+export interface PlayerBasic {
+  fullName: string;
+  nickname?: string | null;
+}
+
+export interface DealInfo {
+  dealNumber: number;
+  absoluteBoardNumber: number;
+  dealer: "N" | "E" | "S" | "W";
+  vulnerability: "none" | "ns" | "ew" | "both";
+  vulnerabilityLabel: string;
+}
+
+export interface RoundTableAssignment {
+  tableNumber: number;
+  tableName: string;
+  nsPair: PlayerBasic[];
+  ewPair: PlayerBasic[];
+  ewSourceTable: number;
+  isBye: boolean;
+  deals: DealInfo[];
+}
+
+export interface RoundPlan {
+  roundNumber: number;
+  tables: RoundTableAssignment[];
+}
+
+export interface TournamentRoundsResponse {
+  tournamentId: string;
+  currentRound?: number | null;
+  vulnerabilityMode: string;
+  rounds: RoundPlan[];
 }

@@ -12,9 +12,11 @@ export const tournamentsTable = pgTable("tournaments", {
   roundCount: integer("round_count").notNull(),
   dealsPerRound: integer("deals_per_round").notNull().default(4),
   scoringMode: varchar("scoring_mode", { enum: ["imp_table", "matchpoints"] }).notNull().default("imp_table"),
+  vulnerabilityMode: varchar("vulnerability_mode", { enum: ["standard", "all_none"] }).notNull().default("standard"),
   joinCode: varchar("join_code").unique().notNull(),
   organizerId: varchar("organizer_id").notNull(),
   tableNames: jsonb("table_names").$type<Record<string, string>>().default({}).notNull(),
+  currentRound: integer("current_round"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

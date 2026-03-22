@@ -24,6 +24,85 @@ async function getTableOccupancy(tournamentId: string, tableNumber: number, excl
   return excludePlayerId ? players.filter((p) => p.playerId !== excludePlayerId) : players;
 }
 
+// Standard bridge vulnerability cycle for boards 1-16 (repeating)
+const VULNERABILITY_STANDARD: Array<"none" | "ns" | "ew" | "both"> = [
+  "none", "ns", "ew", "both",
+  "ns", "ew", "both", "none",
+  "ew", "both", "none", "ns",
+  "both", "none", "ns", "ew",
+];
+
+const DEALERS: Array<"N" | "E" | "S" | "W"> = ["N", "E", "S", "W"];
+
+function getDealInfo(absoluteBoardNumber: number, vulnerabilityMode: string) {
+  const idx = (absoluteBoardNumber - 1) % 16;
+  const dealerIdx = (absoluteBoardNumber - 1) % 4;
+  const vulnerability = vulnerabilityMode === "all_none" ? "none" : VULNERABILITY_STANDARD[idx];
+  return {
+    absoluteBoardNumber,
+    dealer: DEALERS[dealerIdx],
+    vulnerability,
+  };
+}
+
+function vulnerabilityLabel(v: string): string {
+  if (v === "none") return "Obie po";
+  if (v === "ns") return "NS przed";
+  if (v === "ew") return "EW przed";
+  if (v === "both") return "Obie przed";
+  return v;
+}
+
+function generateRounds(
+  tableCount: number,
+  roundCount: number,
+  dealsPerRound: number,
+  vulnerabilityMode: string,
+  tablePlayerMap: Map<number, { ns: Array<{ fullName: string; nickname?: string | null }>; ew: Array<{ fullName: string; nickname?: string | null }> }>,
+  tableNames: Record<string, string>,
+) {
+  const N = tableCount;
+  const rounds = [];
+
+  for (let r = 1; r <= roundCount; r++) {
+    const tables = [];
+
+    for (let t = 1; t <= N; t++) {
+      const nsData = tablePlayerMap.get(t) ?? { ns: [], ew: [] };
+      // EW rotation: in round r, table t gets EW from source table
+      const ewSourceTable = ((t - r) % N + N) % N + 1;
+      const ewData = tablePlayerMap.get(ewSourceTable) ?? { ns: [], ew: [] };
+
+      const deals = [];
+      for (let d = 1; d <= dealsPerRound; d++) {
+        const absoluteBoard = (r - 1) * dealsPerRound + d;
+        const info = getDealInfo(absoluteBoard, vulnerabilityMode);
+        deals.push({
+          dealNumber: d,
+          absoluteBoardNumber: info.absoluteBoardNumber,
+          dealer: info.dealer,
+          vulnerability: info.vulnerability,
+          vulnerabilityLabel: vulnerabilityLabel(info.vulnerability),
+        });
+      }
+
+      tables.push({
+        tableNumber: t,
+        tableName: tableNames[String(t)] || `Stół ${t}`,
+        nsPair: nsData.ns,
+        ewPair: ewData.ew,
+        ewSourceTable,
+        isBye: nsData.ns.length === 0 || ewData.ew.length === 0,
+        deals,
+      });
+    }
+
+    rounds.push({ roundNumber: r, tables });
+  }
+
+  return rounds;
+}
+
 router.get("/join/:code", requireAuth, async (req, res) => {
   const { code } = req.params;
 
@@ -127,6 +206,188 @@ router.delete("/tournaments/:id", requireAuth, async (req, res) => {
   await db.delete(tournamentPlayersTable).where(eq(tournamentPlayersTable.tournamentId, id));
   await db.delete(tournamentsTable).where(eq(tournamentsTable.id, id));
   res.json({ success: true });
+});
+
+// PATCH /tournaments/:id/status — start or finish tournament
+router.patch("/tournaments/:id/status", requireAuth, async (req, res) => {
+  const { id } = req.params;
+  const { action } = req.body as { action: "start" | "finish" };
+
+  if (action !== "start" && action !== "finish") {
+    res.status(400).json({ error: "Nieprawidłowa akcja. Użyj 'start' lub 'finish'." });
+    return;
+  }
+
+  const [tournament] = await db
+    .select()
+    .from(tournamentsTable)
+    .where(eq(tournamentsTable.id, id));
+
+  if (!tournament) {
+    res.status(404).json({ error: "Turniej nie znaleziony" });
+    return;
+  }
+
+  if (tournament.organizerId !== req.user!.id) {
+    res.status(403).json({ error: "Brak uprawnień" });
+    return;
+  }
+
+  if (action === "start") {
+    if (tournament.status !== "draft") {
+      res.status(409).json({ error: "Turniej jest już aktywny lub zakończony" });
+      return;
+    }
+
+    const players = await db
+      .select()
+      .from(tournamentPlayersTable)
+      .where(eq(tournamentPlayersTable.tournamentId, id));
+
+    const assignedPlayers = players.filter((p) => p.tableNumber != null);
+    if (assignedPlayers.length === 0) {
+      res.status(400).json({ error: "Przypisz graczy do stołów przed rozpoczęciem turnieju" });
+      return;
+    }
+
+    // Check each table has at least one NS and one EW player
+    const tableSet = new Set(assignedPlayers.map((p) => p.tableNumber));
+    for (const tableNum of tableSet) {
+      const ns = assignedPlayers.filter((p) => p.tableNumber === tableNum && p.side === "NS");
+      const ew = assignedPlayers.filter((p) => p.tableNumber === tableNum && p.side === "EW");
+      if (ns.length === 0 || ew.length === 0) {
+        res.status(400).json({
+          error: `Stół ${tableNum} nie ma graczy po obu stronach (NS i EW). Uzupełnij składy przed startem.`,
+        });
+        return;
+      }
+    }
+
+    const [updated] = await db
+      .update(tournamentsTable)
+      .set({ status: "active", currentRound: 1 })
+      .where(eq(tournamentsTable.id, id))
+      .returning();
+
+    res.json(updated);
+    return;
+  }
+
+  // action === "finish"
+  if (tournament.status === "draft") {
+    res.status(409).json({ error: "Turniej nie został jeszcze rozpoczęty" });
+    return;
+  }
+
+  const [updated] = await db
+    .update(tournamentsTable)
+    .set({ status: "finished" })
+    .where(eq(tournamentsTable.id, id))
+    .returning();
+
+  res.json(updated);
+});
+
+// PATCH /tournaments/:id/round — advance or set current round
+router.patch("/tournaments/:id/round", requireAuth, async (req, res) => {
+  const { id } = req.params;
+  const schema = z.object({ currentRound: z.number().int().min(1) });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Nieprawidłowy numer rundy" });
+    return;
+  }
+
+  const [tournament] = await db
+    .select()
+    .from(tournamentsTable)
+    .where(eq(tournamentsTable.id, id));
+
+  if (!tournament) {
+    res.status(404).json({ error: "Turniej nie znaleziony" });
+    return;
+  }
+
+  if (tournament.organizerId !== req.user!.id) {
+    res.status(403).json({ error: "Brak uprawnień" });
+    return;
+  }
+
+  if (tournament.status !== "active") {
+    res.status(409).json({ error: "Turniej nie jest aktywny" });
+    return;
+  }
+
+  if (parsed.data.currentRound > tournament.roundCount) {
+    res.status(400).json({ error: `Turniej ma tylko ${tournament.roundCount} rund` });
+    return;
+  }
+
+  const [updated] = await db
+    .update(tournamentsTable)
+    .set({ currentRound: parsed.data.currentRound })
+    .where(eq(tournamentsTable.id, id))
+    .returning();
+
+  res.json(updated);
+});
+
+// GET /tournaments/:id/rounds — compute round schedule
+router.get("/tournaments/:id/rounds", requireAuth, async (req, res) => {
+  const { id } = req.params;
+
+  const [tournament] = await db
+    .select()
+    .from(tournamentsTable)
+    .where(eq(tournamentsTable.id, id));
+
+  if (!tournament) {
+    res.status(404).json({ error: "Turniej nie znaleziony" });
+    return;
+  }
+
+  const tournamentPlayers = await db
+    .select({
+      playerId: tournamentPlayersTable.playerId,
+      tableNumber: tournamentPlayersTable.tableNumber,
+      side: tournamentPlayersTable.side,
+      fullName: playersTable.fullName,
+      nickname: playersTable.nickname,
+    })
+    .from(tournamentPlayersTable)
+    .leftJoin(playersTable, eq(tournamentPlayersTable.playerId, playersTable.id))
+    .where(eq(tournamentPlayersTable.tournamentId, id));
+
+  // Build table → {ns, ew} map from initial assignments
+  const tablePlayerMap = new Map<number, { ns: Array<{ fullName: string; nickname?: string | null }>; ew: Array<{ fullName: string; nickname?: string | null }> }>();
+  for (let t = 1; t <= tournament.tableCount; t++) {
+    tablePlayerMap.set(t, { ns: [], ew: [] });
+  }
+
+  for (const tp of tournamentPlayers) {
+    if (tp.tableNumber == null) continue;
+    const entry = tablePlayerMap.get(tp.tableNumber) ?? { ns: [], ew: [] };
+    const player = { fullName: tp.fullName ?? "?", nickname: tp.nickname };
+    if (tp.side === "NS") entry.ns.push(player);
+    else if (tp.side === "EW") entry.ew.push(player);
+    tablePlayerMap.set(tp.tableNumber, entry);
+  }
+
+  const rounds = generateRounds(
+    tournament.tableCount,
+    tournament.roundCount,
+    tournament.dealsPerRound,
+    tournament.vulnerabilityMode,
+    tablePlayerMap,
+    tournament.tableNames as Record<string, string>,
+  );
+
+  res.json({
+    tournamentId: id,
+    currentRound: tournament.currentRound,
+    vulnerabilityMode: tournament.vulnerabilityMode,
+    rounds,
+  });
 });
 
 router.put("/tournaments/:id/table-names", requireAuth, async (req, res) => {

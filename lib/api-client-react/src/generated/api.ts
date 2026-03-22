@@ -30,8 +30,11 @@ import type {
   TournamentDetail,
   TournamentPlayer,
   TournamentPublic,
+  TournamentRoundsResponse,
   UpdateTableNamesRequest,
   UpdateTournamentPlayerRequest,
+  UpdateTournamentRoundRequest,
+  UpdateTournamentStatusRequest,
   UpsertPlayerRequest,
   UserProfile,
 } from "./api.schemas";
@@ -1509,4 +1512,154 @@ export const useUpdateTableNames = <
     mutationFn,
     ...mutationOptions,
   });
+};
+
+// ---- Tournament status (start / finish) ----
+
+export const getUpdateTournamentStatusUrl = (id: string) =>
+  `/api/tournaments/${id}/status`;
+
+export const updateTournamentStatus = async (
+  id: string,
+  updateTournamentStatusRequest: UpdateTournamentStatusRequest,
+  options?: RequestInit,
+): Promise<Tournament> => {
+  return customFetch<Tournament>(getUpdateTournamentStatusUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateTournamentStatusRequest),
+  });
+};
+
+export type UpdateTournamentStatusMutationResult = NonNullable<Awaited<ReturnType<typeof updateTournamentStatus>>>;
+export type UpdateTournamentStatusMutationBody = BodyType<UpdateTournamentStatusRequest>;
+export type UpdateTournamentStatusMutationError = ErrorType<ErrorResponse>;
+
+export const useUpdateTournamentStatus = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTournamentStatus>>,
+    TError,
+    { id: string; data: BodyType<UpdateTournamentStatusRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateTournamentStatus>>,
+  TError,
+  { id: string; data: BodyType<UpdateTournamentStatusRequest> },
+  TContext
+> => {
+  const { mutation: mutationOptions, request: requestOptions } = options ?? {};
+  const mutationKey = ["updateTournamentStatus"];
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateTournamentStatus>>,
+    { id: string; data: BodyType<UpdateTournamentStatusRequest> }
+  > = ({ id, data }) => updateTournamentStatus(id, data, requestOptions);
+  return useMutation({ mutationKey, mutationFn, ...mutationOptions });
+};
+
+// ---- Tournament current round ----
+
+export const getUpdateTournamentRoundUrl = (id: string) =>
+  `/api/tournaments/${id}/round`;
+
+export const updateTournamentRound = async (
+  id: string,
+  updateTournamentRoundRequest: UpdateTournamentRoundRequest,
+  options?: RequestInit,
+): Promise<Tournament> => {
+  return customFetch<Tournament>(getUpdateTournamentRoundUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateTournamentRoundRequest),
+  });
+};
+
+export type UpdateTournamentRoundMutationResult = NonNullable<Awaited<ReturnType<typeof updateTournamentRound>>>;
+export type UpdateTournamentRoundMutationError = ErrorType<ErrorResponse>;
+
+export const useUpdateTournamentRound = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTournamentRound>>,
+    TError,
+    { id: string; data: UpdateTournamentRoundRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateTournamentRound>>,
+  TError,
+  { id: string; data: UpdateTournamentRoundRequest },
+  TContext
+> => {
+  const { mutation: mutationOptions, request: requestOptions } = options ?? {};
+  const mutationKey = ["updateTournamentRound"];
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateTournamentRound>>,
+    { id: string; data: UpdateTournamentRoundRequest }
+  > = ({ id, data }) => updateTournamentRound(id, data, requestOptions);
+  return useMutation({ mutationKey, mutationFn, ...mutationOptions });
+};
+
+// ---- Tournament rounds plan ----
+
+export const getGetTournamentRoundsUrl = (id: string) =>
+  `/api/tournaments/${id}/rounds`;
+
+export const getTournamentRounds = async (
+  id: string,
+  options?: RequestInit,
+): Promise<TournamentRoundsResponse> => {
+  return customFetch<TournamentRoundsResponse>(getGetTournamentRoundsUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTournamentRoundsQueryKey = (id: string) =>
+  [`/api/tournaments/${id}/rounds`] as const;
+
+export const getGetTournamentRoundsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTournamentRounds>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getTournamentRounds>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetTournamentRoundsQueryKey(id);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTournamentRounds>>> = ({ signal }) =>
+    getTournamentRounds(id, { signal, ...requestOptions });
+  return { queryKey, queryFn, enabled: !!id, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTournamentRounds>>,
+    TError,
+    TData
+  >;
+};
+
+export const useGetTournamentRounds = <
+  TData = Awaited<ReturnType<typeof getTournamentRounds>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getTournamentRounds>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } => {
+  const queryOptions = getGetTournamentRoundsQueryOptions(id, options);
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  query.queryKey = queryOptions.queryKey;
+  return query;
 };
