@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { integer, jsonb, pgTable, timestamp, varchar } from "drizzle-orm/pg-core";
+import { boolean, integer, jsonb, pgTable, timestamp, varchar } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -30,6 +30,25 @@ export const tournamentPlayersTable = pgTable("tournament_players", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const tournamentRoundsTable = pgTable("tournament_rounds", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tournamentId: varchar("tournament_id").notNull(),
+  roundNumber: integer("round_number").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const roundTableAssignmentsTable = pgTable("round_table_assignments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  roundId: varchar("round_id").notNull(),
+  tableNumber: integer("table_number").notNull(),
+  nsPlayer1Id: varchar("ns_player1_id"),
+  nsPlayer2Id: varchar("ns_player2_id"),
+  ewPlayer1Id: varchar("ew_player1_id"),
+  ewPlayer2Id: varchar("ew_player2_id"),
+  ewSourceTable: integer("ew_source_table"),
+  isByeEw: boolean("is_bye_ew").notNull().default(false),
+});
+
 export const insertTournamentSchema = createInsertSchema(tournamentsTable).omit({
   id: true,
   joinCode: true,
@@ -44,7 +63,10 @@ export const createTournamentSchema = z.object({
   roundCount: z.number().int().min(1).max(30),
   dealsPerRound: z.number().int().min(1).max(16),
   scoringMode: z.enum(["imp_table", "matchpoints"]),
+  vulnerabilityMode: z.enum(["standard", "all_none"]).optional().default("standard"),
 });
 
 export type Tournament = typeof tournamentsTable.$inferSelect;
 export type TournamentPlayer = typeof tournamentPlayersTable.$inferSelect;
+export type TournamentRound = typeof tournamentRoundsTable.$inferSelect;
+export type RoundTableAssignment = typeof roundTableAssignmentsTable.$inferSelect;

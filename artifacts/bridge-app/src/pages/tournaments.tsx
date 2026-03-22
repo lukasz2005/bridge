@@ -23,6 +23,7 @@ const createTournamentSchema = z.object({
   roundCount: z.coerce.number().int().min(1).max(30),
   dealsPerRound: z.coerce.number().int().min(1).max(16),
   scoringMode: z.enum(["imp_table", "matchpoints"]),
+  vulnerabilityMode: z.enum(["standard", "all_none"]),
 });
 
 type CreateTournamentForm = z.infer<typeof createTournamentSchema>;
@@ -41,6 +42,7 @@ export default function Tournaments() {
       roundCount: 4,
       dealsPerRound: 4,
       scoringMode: "imp_table",
+      vulnerabilityMode: "standard",
     }
   });
 
@@ -198,6 +200,18 @@ export default function Tournaments() {
                 <label className="text-sm font-medium text-foreground mb-1.5 block">Rozdania</label>
                 <Input type="number" {...form.register("dealsPerRound")} error={form.formState.errors.dealsPerRound?.message} />
               </div>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium text-foreground mb-1.5 block">Podatność na zaliczkę</label>
+              <Select
+                {...form.register("vulnerabilityMode")}
+                options={[
+                  { label: "Standardowy cykl (wg BBO/WBF)", value: "standard" },
+                  { label: "Wszystkie rozdania bez podatności", value: "all_none" },
+                ]}
+                error={form.formState.errors.vulnerabilityMode?.message}
+              />
             </div>
           </div>
 

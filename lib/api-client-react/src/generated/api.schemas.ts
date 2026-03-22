@@ -140,6 +140,7 @@ export interface CreateTournamentRequest {
   roundCount: number;
   dealsPerRound: number;
   scoringMode: string;
+  vulnerabilityMode?: "standard" | "all_none";
 }
 
 export interface UpdateTournamentStatusRequest {

@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { db, tournamentsTable, tournamentPlayersTable, playersTable } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { db, tournamentsTable, tournamentPlayersTable, playersTable, tournamentRoundsTable, roundTableAssignmentsTable } from "@workspace/db";
+import { eq, and, inArray } from "drizzle-orm";
 import { requireAuth } from "../middlewares/authMiddleware.js";
 import { createTournamentSchema } from "@workspace/db";
 import { z } from "zod/v4";
@@ -53,51 +53,70 @@ function vulnerabilityLabel(v: string): string {
   return v;
 }
 
-function generateRounds(
+interface PlayerInfo { id: string; fullName: string; nickname?: string | null }
+
+/**
+ * Compute EW source table index for round R and real table T.
+ * For even N: standard Mitchell bijection (no bye).
+ * For odd N: uses N+1 rotation — one table per round gets a bye (no EW).
+ *   Returns N+1 to indicate bye position.
+ */
+function ewSource(tableNumber: number, roundNumber: number, tableCount: number): number {
+  if (tableCount % 2 === 0) {
+    // Even N: ((T - R) % N + N) % N + 1, all N EW pairs play every round
+    return ((tableNumber - roundNumber) % tableCount + tableCount) % tableCount + 1;
+  } else {
+    // Odd N: rotate through N+1 positions; source > N means bye
+    const positions = tableCount + 1;
+    const src = ((tableNumber - 1 - roundNumber) % positions + positions) % positions + 1;
+    return src; // if src > tableCount → bye
+  }
+}
+
+interface TableRound {
+  tableNumber: number;
+  nsPlayer1Id: string | null;
+  nsPlayer2Id: string | null;
+  ewPlayer1Id: string | null;
+  ewPlayer2Id: string | null;
+  ewSourceTable: number;
+  isByeEw: boolean;
+}
+
+/**
+ * Generate the full round schedule (in-memory), returning raw player ID assignments.
+ * For odd N: one table per round has no EW pair (bye); sitting-out EW pair info
+ * is captured via the bye flag.
+ */
+function buildRoundSchedule(
   tableCount: number,
   roundCount: number,
-  dealsPerRound: number,
-  vulnerabilityMode: string,
-  tablePlayerMap: Map<number, { ns: Array<{ fullName: string; nickname?: string | null }>; ew: Array<{ fullName: string; nickname?: string | null }> }>,
-  tableNames: Record<string, string>,
-) {
-  const N = tableCount;
-  const rounds = [];
+  nsMap: Map<number, [string | null, string | null]>,   // table → [player1Id, player2Id]
+  ewMap: Map<number, [string | null, string | null]>,
+): Array<Array<TableRound>> {
+  const rounds: Array<Array<TableRound>> = [];
 
   for (let r = 1; r <= roundCount; r++) {
-    const tables = [];
+    const tables: TableRound[] = [];
 
-    for (let t = 1; t <= N; t++) {
-      const nsData = tablePlayerMap.get(t) ?? { ns: [], ew: [] };
-      // EW rotation: in round r, table t gets EW from source table
-      const ewSourceTable = ((t - r) % N + N) % N + 1;
-      const ewData = tablePlayerMap.get(ewSourceTable) ?? { ns: [], ew: [] };
-
-      const deals = [];
-      for (let d = 1; d <= dealsPerRound; d++) {
-        const absoluteBoard = (r - 1) * dealsPerRound + d;
-        const info = getDealInfo(absoluteBoard, vulnerabilityMode);
-        deals.push({
-          dealNumber: d,
-          absoluteBoardNumber: info.absoluteBoardNumber,
-          dealer: info.dealer,
-          vulnerability: info.vulnerability,
-          vulnerabilityLabel: vulnerabilityLabel(info.vulnerability),
-        });
-      }
+    for (let t = 1; t <= tableCount; t++) {
+      const src = ewSource(t, r, tableCount);
+      const isByeEw = src > tableCount;
+      const ewIds = isByeEw ? [null, null] : (ewMap.get(src) ?? [null, null]);
+      const nsIds = nsMap.get(t) ?? [null, null];
 
       tables.push({
         tableNumber: t,
-        tableName: tableNames[String(t)] || `Stół ${t}`,
-        nsPair: nsData.ns,
-        ewPair: ewData.ew,
-        ewSourceTable,
-        isBye: nsData.ns.length === 0 || ewData.ew.length === 0,
-        deals,
+        nsPlayer1Id: nsIds[0],
+        nsPlayer2Id: nsIds[1],
+        ewPlayer1Id: ewIds[0],
+        ewPlayer2Id: ewIds[1],
+        ewSourceTable: isByeEw ? 0 : src,
+        isByeEw,
       });
     }
 
-    rounds.push({ roundNumber: r, tables });
+    rounds.push(tables);
   }
 
   return rounds;
@@ -203,6 +222,13 @@ router.get("/tournaments/:id", requireAuth, async (req, res) => {
 
 router.delete("/tournaments/:id", requireAuth, async (req, res) => {
   const { id } = req.params;
+  // Clean up rounds data first
+  const rounds = await db.select().from(tournamentRoundsTable).where(eq(tournamentRoundsTable.tournamentId, id));
+  if (rounds.length > 0) {
+    const roundIds = rounds.map((r) => r.id);
+    await db.delete(roundTableAssignmentsTable).where(inArray(roundTableAssignmentsTable.roundId, roundIds));
+    await db.delete(tournamentRoundsTable).where(eq(tournamentRoundsTable.tournamentId, id));
+  }
   await db.delete(tournamentPlayersTable).where(eq(tournamentPlayersTable.tournamentId, id));
   await db.delete(tournamentsTable).where(eq(tournamentsTable.id, id));
   res.json({ success: true });
@@ -261,6 +287,51 @@ router.patch("/tournaments/:id/status", requireAuth, async (req, res) => {
         });
         return;
       }
+    }
+
+    // Build NS/EW player ID maps per table
+    const nsMap = new Map<number, [string | null, string | null]>();
+    const ewMap = new Map<number, [string | null, string | null]>();
+
+    for (let t = 1; t <= tournament.tableCount; t++) {
+      nsMap.set(t, [null, null]);
+      ewMap.set(t, [null, null]);
+    }
+
+    for (const p of assignedPlayers) {
+      if (p.tableNumber == null) continue;
+      if (p.side === "NS") {
+        const cur = nsMap.get(p.tableNumber) ?? [null, null];
+        if (cur[0] === null) nsMap.set(p.tableNumber, [p.playerId, cur[1]]);
+        else nsMap.set(p.tableNumber, [cur[0], p.playerId]);
+      } else if (p.side === "EW") {
+        const cur = ewMap.get(p.tableNumber) ?? [null, null];
+        if (cur[0] === null) ewMap.set(p.tableNumber, [p.playerId, cur[1]]);
+        else ewMap.set(p.tableNumber, [cur[0], p.playerId]);
+      }
+    }
+
+    // Generate and persist the round schedule
+    const schedule = buildRoundSchedule(tournament.tableCount, tournament.roundCount, nsMap, ewMap);
+
+    for (let r = 0; r < schedule.length; r++) {
+      const [insertedRound] = await db
+        .insert(tournamentRoundsTable)
+        .values({ tournamentId: id, roundNumber: r + 1 })
+        .returning();
+
+      const tableRows = schedule[r].map((t) => ({
+        roundId: insertedRound.id,
+        tableNumber: t.tableNumber,
+        nsPlayer1Id: t.nsPlayer1Id,
+        nsPlayer2Id: t.nsPlayer2Id,
+        ewPlayer1Id: t.ewPlayer1Id,
+        ewPlayer2Id: t.ewPlayer2Id,
+        ewSourceTable: t.ewSourceTable,
+        isByeEw: t.isByeEw,
+      }));
+
+      await db.insert(roundTableAssignmentsTable).values(tableRows);
     }
 
     const [updated] = await db
@@ -332,7 +403,7 @@ router.patch("/tournaments/:id/round", requireAuth, async (req, res) => {
   res.json(updated);
 });
 
-// GET /tournaments/:id/rounds — compute round schedule
+// GET /tournaments/:id/rounds — read persisted round schedule from DB
 router.get("/tournaments/:id/rounds", requireAuth, async (req, res) => {
   const { id } = req.params;
 
@@ -346,41 +417,102 @@ router.get("/tournaments/:id/rounds", requireAuth, async (req, res) => {
     return;
   }
 
-  const tournamentPlayers = await db
-    .select({
-      playerId: tournamentPlayersTable.playerId,
-      tableNumber: tournamentPlayersTable.tableNumber,
-      side: tournamentPlayersTable.side,
-      fullName: playersTable.fullName,
-      nickname: playersTable.nickname,
-    })
-    .from(tournamentPlayersTable)
-    .leftJoin(playersTable, eq(tournamentPlayersTable.playerId, playersTable.id))
-    .where(eq(tournamentPlayersTable.tournamentId, id));
-
-  // Build table → {ns, ew} map from initial assignments
-  const tablePlayerMap = new Map<number, { ns: Array<{ fullName: string; nickname?: string | null }>; ew: Array<{ fullName: string; nickname?: string | null }> }>();
-  for (let t = 1; t <= tournament.tableCount; t++) {
-    tablePlayerMap.set(t, { ns: [], ew: [] });
+  if (tournament.status === "draft") {
+    res.status(409).json({ error: "Plan rund dostępny dopiero po rozpoczęciu turnieju" });
+    return;
   }
 
-  for (const tp of tournamentPlayers) {
-    if (tp.tableNumber == null) continue;
-    const entry = tablePlayerMap.get(tp.tableNumber) ?? { ns: [], ew: [] };
-    const player = { fullName: tp.fullName ?? "?", nickname: tp.nickname };
-    if (tp.side === "NS") entry.ns.push(player);
-    else if (tp.side === "EW") entry.ew.push(player);
-    tablePlayerMap.set(tp.tableNumber, entry);
+  // Load persisted rounds
+  const dbRounds = await db
+    .select()
+    .from(tournamentRoundsTable)
+    .where(eq(tournamentRoundsTable.tournamentId, id))
+    .orderBy(tournamentRoundsTable.roundNumber);
+
+  if (dbRounds.length === 0) {
+    res.status(404).json({ error: "Nie znaleziono planu rund dla tego turnieju" });
+    return;
   }
 
-  const rounds = generateRounds(
-    tournament.tableCount,
-    tournament.roundCount,
-    tournament.dealsPerRound,
-    tournament.vulnerabilityMode,
-    tablePlayerMap,
-    tournament.tableNames as Record<string, string>,
-  );
+  const roundIds = dbRounds.map((r) => r.id);
+  const dbAssignments = await db
+    .select()
+    .from(roundTableAssignmentsTable)
+    .where(inArray(roundTableAssignmentsTable.roundId, roundIds));
+
+  // Collect all unique player IDs to resolve names in one query
+  const playerIdSet = new Set<string>();
+  for (const a of dbAssignments) {
+    if (a.nsPlayer1Id) playerIdSet.add(a.nsPlayer1Id);
+    if (a.nsPlayer2Id) playerIdSet.add(a.nsPlayer2Id);
+    if (a.ewPlayer1Id) playerIdSet.add(a.ewPlayer1Id);
+    if (a.ewPlayer2Id) playerIdSet.add(a.ewPlayer2Id);
+  }
+
+  const playerMap = new Map<string, PlayerInfo>();
+  if (playerIdSet.size > 0) {
+    const playersRows = await db
+      .select({ id: playersTable.id, fullName: playersTable.fullName, nickname: playersTable.nickname })
+      .from(playersTable)
+      .where(inArray(playersTable.id, Array.from(playerIdSet)));
+    for (const p of playersRows) {
+      playerMap.set(p.id, p);
+    }
+  }
+
+  const tableNames = tournament.tableNames as Record<string, string>;
+
+  // Group assignments by round
+  const assignmentsByRound = new Map<string, typeof dbAssignments>();
+  for (const a of dbAssignments) {
+    const list = assignmentsByRound.get(a.roundId) ?? [];
+    list.push(a);
+    assignmentsByRound.set(a.roundId, list);
+  }
+
+  const rounds = dbRounds.map((dbRound) => {
+    const assignments = (assignmentsByRound.get(dbRound.id) ?? []).sort((a, b) => a.tableNumber - b.tableNumber);
+
+    const tables = assignments.map((a) => {
+      const nsPair: PlayerInfo[] = [];
+      if (a.nsPlayer1Id && playerMap.has(a.nsPlayer1Id)) nsPair.push(playerMap.get(a.nsPlayer1Id)!);
+      if (a.nsPlayer2Id && playerMap.has(a.nsPlayer2Id)) nsPair.push(playerMap.get(a.nsPlayer2Id)!);
+
+      const ewPair: PlayerInfo[] = [];
+      if (!a.isByeEw) {
+        if (a.ewPlayer1Id && playerMap.has(a.ewPlayer1Id)) ewPair.push(playerMap.get(a.ewPlayer1Id)!);
+        if (a.ewPlayer2Id && playerMap.has(a.ewPlayer2Id)) ewPair.push(playerMap.get(a.ewPlayer2Id)!);
+      }
+
+      const deals = [];
+      for (let d = 1; d <= tournament.dealsPerRound; d++) {
+        const absoluteBoard = (dbRound.roundNumber - 1) * tournament.dealsPerRound + d;
+        const idx = (absoluteBoard - 1) % 16;
+        const dealerIdx = (absoluteBoard - 1) % 4;
+        const vulnerability =
+          tournament.vulnerabilityMode === "all_none" ? "none" : VULNERABILITY_STANDARD[idx];
+        deals.push({
+          dealNumber: d,
+          absoluteBoardNumber: absoluteBoard,
+          dealer: DEALERS[dealerIdx],
+          vulnerability,
+          vulnerabilityLabel: vulnerabilityLabel(vulnerability),
+        });
+      }
+
+      return {
+        tableNumber: a.tableNumber,
+        tableName: tableNames[String(a.tableNumber)] || `Stół ${a.tableNumber}`,
+        nsPair,
+        ewPair,
+        ewSourceTable: a.ewSourceTable ?? 0,
+        isBye: a.isByeEw,
+        deals,
+      };
+    });
+
+    return { roundNumber: dbRound.roundNumber, tables };
+  });
 
   res.json({
     tournamentId: id,
@@ -413,7 +545,7 @@ router.put("/tournaments/:id/table-names", requireAuth, async (req, res) => {
 });
 
 router.post("/tournaments/:id/players", requireAuth, async (req, res) => {
-  const { id } = req.params;
+  const id = req.params["id"] as string;
   const { playerId, tableNumber, side } = req.body;
 
   if (!playerId) {
@@ -447,7 +579,8 @@ router.post("/tournaments/:id/players", requireAuth, async (req, res) => {
 });
 
 router.put("/tournaments/:id/players/:playerId", requireAuth, async (req, res) => {
-  const { id, playerId } = req.params;
+  const id = req.params["id"] as string;
+  const playerId = req.params["playerId"] as string;
   const { tableNumber, side } = req.body;
 
   if (tableNumber != null) {

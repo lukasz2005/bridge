@@ -22,6 +22,27 @@ async function runMigrations() {
     await client.query(`ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS table_names jsonb NOT NULL DEFAULT '{}'::jsonb`);
     await client.query(`ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS current_round integer`);
     await client.query(`ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS vulnerability_mode varchar NOT NULL DEFAULT 'standard'`);
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS tournament_rounds (
+        id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        tournament_id varchar NOT NULL,
+        round_number integer NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now()
+      )
+    `);
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS round_table_assignments (
+        id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        round_id varchar NOT NULL,
+        table_number integer NOT NULL,
+        ns_player1_id varchar,
+        ns_player2_id varchar,
+        ew_player1_id varchar,
+        ew_player2_id varchar,
+        ew_source_table integer,
+        is_bye_ew boolean NOT NULL DEFAULT false
+      )
+    `);
     logger.info("Migrations applied");
   } catch (err) {
     logger.warn({ err }, "Migration warning (non-fatal)");

@@ -14,7 +14,8 @@ import {
   getGetTournamentQueryKey,
   getGetTournamentRoundsQueryKey,
 } from "@workspace/api-client-react";
-import type { RoundPlan } from "@workspace/api-client-react";
+import type { RoundPlan, ErrorResponse } from "@workspace/api-client-react";
+import type { ErrorType } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Copy,
@@ -323,8 +324,8 @@ export default function TournamentDetail() {
           setActiveTab("rounds");
           toast({ title: "Turniej rozpoczęty! Plan rund wygenerowany." });
         },
-        onError: (err: any) => {
-          const msg = err?.response?.data?.error || "Błąd podczas startu turnieju";
+        onError: (err: ErrorType<ErrorResponse>) => {
+          const msg = (err.data as ErrorResponse | null)?.error || "Błąd podczas startu turnieju";
           toast({ title: msg, variant: "destructive" });
         },
       },
@@ -340,8 +341,8 @@ export default function TournamentDetail() {
           queryClient.invalidateQueries({ queryKey: getGetTournamentQueryKey(id) });
           toast({ title: "Turniej zakończony" });
         },
-        onError: (err: any) => {
-          const msg = err?.response?.data?.error || "Błąd podczas kończenia turnieju";
+        onError: (err: ErrorType<ErrorResponse>) => {
+          const msg = (err.data as ErrorResponse | null)?.error || "Błąd podczas kończenia turnieju";
           toast({ title: msg, variant: "destructive" });
         },
       },
@@ -357,8 +358,8 @@ export default function TournamentDetail() {
           setViewingRound(roundNum);
           toast({ title: `Runda ${roundNum} aktywna` });
         },
-        onError: (err: any) => {
-          const msg = err?.response?.data?.error || "Błąd zmiany rundy";
+        onError: (err: ErrorType<ErrorResponse>) => {
+          const msg = (err.data as ErrorResponse | null)?.error || "Błąd zmiany rundy";
           toast({ title: msg, variant: "destructive" });
         },
       },
@@ -382,8 +383,9 @@ export default function TournamentDetail() {
           form.reset();
           toast({ title: "Dodano gracza do turnieju" });
         },
-        onError: (err: any) => {
-          const msg = err?.response?.data?.error || err?.message || "Błąd podczas dodawania gracza";
+        onError: (err: ErrorType<unknown>) => {
+          const errData = err.data as { error?: string } | null;
+          const msg = errData?.error || err.message || "Błąd podczas dodawania gracza";
           toast({ title: msg, variant: "destructive" });
         },
       },
@@ -398,8 +400,9 @@ export default function TournamentDetail() {
           queryClient.invalidateQueries({ queryKey: getGetTournamentQueryKey(id) });
           toast({ title: "Zaktualizowano przypisanie" });
         },
-        onError: (err: any) => {
-          const msg = err?.response?.data?.error || err?.message || "Błąd podczas aktualizacji";
+        onError: (err: ErrorType<unknown>) => {
+          const errData = err.data as { error?: string } | null;
+          const msg = errData?.error || err.message || "Błąd podczas aktualizacji";
           toast({ title: msg, variant: "destructive" });
         },
       },
