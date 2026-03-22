@@ -1,0 +1,373 @@
+1) Rdzeń: „Turniej domowy” (bez wspólnych rozdań)
+Założenie kluczowe: każdy stół gra swoje własne rozdania (inne karty), więc klasyczne MP/IMP „jak w brydżu sportowym” nie zadziała 1:1. Da się to zrobić sensownie przez:
+
+IMPy: na zasadzie „stołowych” IMP-ów (np. na podstawie różnicy punktów w robrach / na koniec rundy / sesji) albo jako IMPy z modelu odniesienia (o tym niżej przy AI).
+
+Maxy (MP): jako wewnętrzne maxy w ramach stołu/rundy (porównanie wyników tylko w tej samej grupie) albo jako maxy vs model/oczekiwanie.
+
+Aplikacja powinna pozwolić organizatorowi wybrać tryb liczenia:
+
+Tryb A: robrowy/stołowy (najprostszy i pasuje do domu)
+
+Tryb B: „turniejowy bez wspólnych rozdań” (porównujesz do modelu/benchmarku, wspieranego przez AI)
+
+2) Baza graczy i profile
+Lista graczy: imię/pseudonim, opcjonalnie kontakt.
+
+Historia występów: ostatnie turnieje, wyniki, statystyki.
+
+Role: Organizator (ustawia turniej), Stół (wpisuje wyniki), opcjonalnie „Obserwator”.
+
+3) Kreator turnieju (setup)
+Organizator wybiera i ustawia:
+
+Format: Pary / Indywidualny / Mieszany (np. rotacje partnerów).
+
+Liczba stołów / liczba graczy (apka sama sprawdza spójność).
+
+Liczba rund i ile rozdań na rundę (albo czas na rundę).
+
+System punktacji: IMPy / Maxy (z wariantami opisanymi w pkt 1).
+
+Zasady ruchu: „super sposób” — automatyczne generowanie ruchu i rotacji.
+
+Zasady „kto deklaruje pierwszy” i inne reguły stołu (np. rotacja rozdającego).
+
+4) Generator ruchu i rotacji (najważniejszy moduł)
+To jest serce aplikacji, bo chcesz „uniwersalnie” i dla różnych liczebności.
+
+Funkcje:
+
+Automatyczny przydział: kto z kim (pary), kto gdzie siedzi (NS/EW), jaki stół, jaka runda.
+
+Obsługa:
+
+parzysta/nieparzysta liczba par,
+
+„pauza” / „wolny” gdy nie da się idealnie,
+
+zmiany w trakcie (ktoś dochodzi/wychodzi).
+
+Reguły domowe:
+
+minimalizuj powtórzenia przeciwników/partnerów,
+
+równoważ NS/EW (żeby każdy siedział podobnie często po obu stronach),
+
+„uczciwa” rotacja startu (kto zaczyna deklarować / rozdawać).
+
+Wyjście generatora:
+
+Plan na rundę: Tabela stołów → NS/EW + informacja „kto zaczyna” + ewentualnie kto rozdaje.
+
+5) Ekran stołu: szybkie wpisywanie wyników (każdy stół sam)
+Każdy stół ma swój „panel”:
+
+Widok aktualnej rundy: kto siedzi NS/EW, numer stołu, numer rundy.
+
+Bardzo szybki formularz wyniku:
+
+kontrakt (poziom + kolor/BA),
+
+podwojenie (x/xx),
+
+deklarant (N/S/E/W) — z podpowiedzią „kto powinien teraz deklarować pierwszy”,
+
+liczba lew ponad/pod (np. +1 / -2) albo wynik końcowy,
+
+założenia (jeśli chcecie),
+
+opcjonalnie: honorowe rzeczy typu wist (raczej zbędne w domu).
+
+Automatyczne liczenie punktów z kontraktu → od razu pokazuje wynik w punktach i przelicza na IMP/MP wg wybranego trybu.
+
+Dodawanie wielu rozdań „taśmowo”: następny/prev, autouzupełnianie stron, pamiętanie ustawień.
+
+6) Walidacja i spójność danych
+Sprawdza, czy wynik jest możliwy (np. 7♥ = maks 13 lew itd.).
+
+Ostrzega o typowych pomyłkach (np. 1BA zrobione +6 wygląda podejrzanie → „czy na pewno?”).
+
+Konflikty: jeśli ten sam „slot” rozdania/rundy wpisany dwa razy — wersjonowanie.
+
+7) Korekty i historia zmian (audit log)
+Skoro korekty mają być:
+
+„Edytuj wynik” z obowiązkowym powodem (np. literówka, źle wybrany deklarant).
+
+Historia zmian: kto, kiedy, co zmienił.
+
+Opcja cofnięcia do poprzedniej wersji.
+
+8) Wyniki na żywo + tablice
+Dwa widoki:
+
+Widok organizatora: cały turniej, wszystkie stoły, alerty (brakujące wpisy).
+
+Widok uczestnika: ranking par / ranking indywidualny, postęp, forma.
+
+Wyniki:
+
+Tabela główna: punkty (IMPy lub maxy), liczba rozdań, średnia na rozdanie.
+
+Podsumowania na rundę i łącznie.
+
+9) Rankingi „ciekawe” (moduł rankingów)
+Przykłady, które pasują do domowych turniejów i nie wymagają wspólnych rozdań:
+
+Ranking par / indywidualny (główny).
+
+Najlepszy atak: najwyższa średnia nadwyżka punktów/IMP na rozdanie.
+
+Najlepsza obrona: najmniej oddanych punktów (w ujęciu względnym).
+
+Skuteczność końcówek: % zrobionych częściowych / gier / szlemów.
+
+Agresja: częstość wejść w licytację / kontraktów na wyższych poziomach.
+
+Najlepszy szlemista: skuteczność szlemów + liczba prób.
+
+Największy comeback: najlepsza poprawa między rundami.
+
+Stabilność: najmniejsze odchylenie wyników (równy poziom).
+
+Fair-play: najmniej korekt / błędów wpisu (opcjonalnie).
+
+10) Statystyki rozbudowane (dashboard)
+Dla gracza i dla pary:
+
+ulubione kontrakty (poziom/kolor/BA),
+
+skuteczność wg koloru i poziomu (np. 3BA, 4♥, 5♦),
+
+skuteczność z podwojeniami (x/xx),
+
+wyniki jako deklarant vs jako obrona,
+
+„heatmapy” (np. w jakich kontraktach najczęściej tracisz),
+
+trendy w czasie (ostatnie 10 turniejów),
+
+porównania partnerów (z kim najlepiej Ci idzie).
+
+Dla turnieju:
+
+rozkład kontraktów (ile BA, ile kolorów),
+
+średnia liczba lew, średnie wyniki,
+
+wykrywanie anomalii (bardzo nietypowe serie).
+
+11) Moduł AI (sensownie w tym kontekście)
+Ponieważ nie ma wspólnych rozdań, AI może robić rzeczy, które realnie pomagają:
+
+A) „Benchmark” do punktacji bez wspólnych rozdań
+
+AI tworzy „oczekiwany wynik” dla kontraktu (na bazie typowej skuteczności/ryzyka w domu, historii Waszej grupy).
+
+Z tego robisz:
+
+IMPy vs oczekiwanie (czy zagrałeś lepiej/gorzej niż „standard”),
+
+Maxy vs oczekiwanie (punktacja jak w turnieju, ale do modelu).
+
+B) Wykrywanie błędów wpisu
+
+AI flaguje wyniki „podejrzane” (np. bardzo rzadkie kombinacje, nielogiczne duble).
+
+Sugeruje: „sprawdź podwojenie / kierunek / wynik”.
+
+C) Asystent statystyk
+
+„Powiedz mi, w czym jestem słaby” → AI odpowiada na podstawie danych (np. „najczęściej tracisz na 3BA jako obrona”).
+
+Sugestie treningowe: 2–3 rzeczy na następną grę.
+
+D) Automatyczne podsumowanie turnieju
+
+Krótkie „highlighty”: największe swing’i, najlepsze kontrakty, najciekawsze momenty.
+
+12) Synchronizacja stołów (multi-stół wpisuje sam)
+Żeby „każdy stół sam wpisuje”:
+
+Każdy stół dostaje kod stołu / kod turnieju (szybkie dołączenie).
+
+Uprawnienia: stół widzi swoje rundy + ogólne wyniki (opcjonalnie), nie edytuje cudzych.
+
+Tryb „organizator może poprawić wszystko”, stół może prosić o korektę.
+
+13) Eksport i archiwum
+Archiwum turniejów: lista, filtrowanie.
+
+Eksport:
+
+tabela wyników,
+
+szczegóły gracza/pary,
+
+log korekt (jeśli potrzebne).
+
+Udostępnianie: np. „link do wyników” albo plik do wysłania na grupę.
+
+14) Minimalny zestaw ekranów (MVP)
+Lista turniejów + „Nowy turniej”
+
+Kreator turnieju (format, stoły, rundy, punktacja)
+
+Wygenerowany ruch (plan stołów/rund)
+
+Panel stołu (wpisywanie + podpowiedzi, kto deklaruje)
+
+Wyniki na żywo (ranking)
+
+Korekty + historia zmian
+
+Baza graczy + profil + statystyki podstawowe
+
+15) Co jest „najtrudniejsze” i warte doprecyzowania (bez technologii)
+Żeby całość była spójna, są 2 decyzje, które definiują resztę:
+
+Jak dokładnie liczymy IMP/maxy, skoro nie ma wspólnych rozdań: stołowo/robrowo czy vs model (AI/benchmark).
+
+Jak wygląda Wasza jednostka gry do wpisu: pojedyncze rozdanie po rozdaniu, czy raczej zbiorczo „wynik po rundzie/robry”.
+
+Jeśli chcesz, mogę od razu zaproponować konkretną punktację, która będzie uczciwa w domu bez wspólnych rozdań (2–3 warianty) i do tego dobrać rankingi + statystyki, żeby nie wyszły „dziwne”.
+
+
+
+
+
+ChatGPT7:54 PM
+Tak — założenia (przed partią / po partii / obie po / obie przed) muszą być pełnoprawną częścią każdego rozdania, bo wpływają bezpośrednio na punktację i statystyki. W Twojej aplikacji powinno to działać w następujący sposób:
+
+1) Założenia jako element każdego rozdania
+Przy wpisywaniu wyniku stół widzi pole:
+
+Założenia:
+
+☐ NS przed partią
+
+☐ EW przed partią
+
+Aplikacja automatycznie interpretuje to jako:
+
+żadna zaznaczona → obie po partii
+
+NS zaznaczone → NS przed, EW po
+
+EW zaznaczone → EW przed, NS po
+
+obie zaznaczone → obie przed partią
+
+Można też pokazać uproszczone opcje do wyboru:
+
+Obie po
+
+NS przed
+
+EW przed
+
+Obie przed
+
+2) Automatyczne ustawianie założeń przez system
+Żeby przyspieszyć grę, system powinien mieć tryby:
+
+Tryb A – ręczny
+
+każdy stół wybiera założenia sam przy każdym rozdaniu.
+
+Tryb B – automatyczna rotacja
+
+aplikacja sama ustawia założenia według cyklu, np. klasyczny:
+
+obie po
+
+NS przed
+
+EW przed
+
+obie przed
+… i powtarza
+
+Tryb C – ustawienia na rundę
+
+organizator ustala założenia dla całej rundy.
+
+Domyślnie pole jest już ustawione → stół tylko potwierdza lub zmienia.
+
+3) Wpływ założeń na automatyczne liczenie punktów
+Gdy wpiszesz np.:
+
+kontrakt: 4♥
+
+deklarant: S
+
+wynik: +1
+
+aplikacja:
+
+sprawdza, czy NS byli przed partią,
+
+liczy właściwe premie / kary,
+
+pokazuje końcowy wynik punktowy,
+
+przelicza na IMP / maxy.
+
+Bez założeń nie da się policzyć poprawnego wyniku, więc pole jest obowiązkowe.
+
+4) Założenia w planie rund (opcjonalnie automatycznie)
+Generator ruchu może też pokazywać przy stole:
+
+Stół 2 – Runda 3
+
+NS: Jan / Marek
+
+EW: Anna / Piotr
+
+Rozdający: W
+
+Założenia: NS przed
+
+Czyli stół nic nie musi pamiętać.
+
+5) Statystyki oparte na założeniach
+Dzięki temu możesz mieć ciekawe statystyki:
+
+skuteczność przed partią vs po partii
+
+ile punktów zdobywasz średnio przed partią
+
+skuteczność szlemów przed partią
+
+agresja przed partią vs po partii
+
+AI może np. wykryć:
+
+„Masz o 35% gorsze wyniki w kontraktach na wysokości 4 przed partią.”
+
+6) Korekty założeń
+Jeśli ktoś wpisze złe założenia:
+
+można je edytować,
+
+aplikacja automatycznie przeliczy wynik,
+
+zapisze zmianę w historii.
+
+7) Jak to wygląda na ekranie stołu (przykład)
+Nowe rozdanie
+
+Kontrakt: [ 3BA ▼ ]
+
+Deklarant: [ S ▼ ]
+
+Wynik: [ +1 ▼ ]
+
+Podwojenie: [ brak ▼ ]
+
+Założenia: [ NS przed ▼ ]
+
+Wynik punktowy: +630
+
+IMP: +12

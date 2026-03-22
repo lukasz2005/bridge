@@ -1,0 +1,82 @@
+Etap 1 — Fundament: turniej + baza graczy + stoły
+Cel: da się założyć turniej i ogarnąć kto gra gdzie.
+
+Baza graczy (dodaj/edytuj, lista).
+
+Tworzenie turnieju: tryb pary / indywidualny, liczba stołów, rundy.
+
+Przydział graczy do stołów i stron NS/EW (nawet ręcznie na start).
+
+Role: Organizator + „konto stołu” (dołączanie kodem do turnieju).
+Efekt: możesz rozpocząć turniej i stoły widzą, kto siedzi.
+
+Etap 2 — Generator ruchu + zasady stołu (kto deklaruje, kto rozdaje, założenia)
+Cel: aplikacja sama mówi kto z kim i co w danej rundzie.
+
+Generator ruchu dla różnych liczebności (z pauzą jeśli trzeba).
+
+Wyświetlanie planu: stół / runda / NS / EW.
+
+Reguły: „kto zaczyna deklarować”, „kto rozdaje”.
+
+Założenia: wybór ręczny + opcja automatycznej rotacji (np. obie po / NS przed / EW przed / obie przed).
+Efekt: turniej działa organizacyjnie bez kartek.
+
+Etap 3 — Szybkie wpisywanie wyników na stołach + automatyczne liczenie punktów
+Cel: każdy stół sam wpisuje wyniki, a system liczy.
+
+Ekran stołu: szybki formularz (kontrakt, x/xx, deklarant, wynik, założenia).
+
+Automatyczne liczenie punktów (wynik końcowy od razu).
+
+Podstawowa walidacja (czy wynik możliwy, ostrzeżenia).
+
+Tryb „taśmowy” (następne rozdanie jednym kliknięciem).
+Efekt: macie pełny zapis rozegranych rozdań i punkty.
+
+Etap 4 — Punktacja turnieju bez wspólnych rozdań + rankingi podstawowe (IMP / maxy)
+Cel: realne wyniki i tabela na żywo, mimo że stoły nie mają tych samych kart.
+
+Wybór i wdrożenie jednego jasnego sposobu liczenia:
+
+IMPy stołowe/robrowe albo
+
+IMPy/maxy vs benchmark (na razie prosty benchmark, jeszcze nie AI).
+
+Ranking par + ranking indywidualny.
+
+Wyniki na żywo: kto prowadzi, postęp rund.
+Efekt: po turnieju jest sensowna klasyfikacja.
+
+Etap 5 — Korekty, historia zmian, spójność i „sędziowanie”
+Cel: naprawialność i zaufanie do danych.
+
+Edycja wpisów + wymagany powód.
+
+Historia zmian (kto, kiedy, co).
+
+Uprawnienia: stół może poprawić swoje (lub prosić), organizator wszystko.
+
+Mechanizmy „brakujące dane / konflikty”.
+Efekt: da się bez stresu korygować i nie ma chaosu.
+
+Etap 6 — Statystyki rozbudowane + AI + raporty/eksport
+Cel: „wow efekt” i długofalowa wartość.
+
+Dashboard gracza i pary: ulubione kontrakty, skuteczność, BA vs kolory, przed/po partii, x/xx itd.
+
+Ciekawe rankingi (agresja, stabilność, obrona, szlemy, comeback).
+
+AI:
+
+wykrywanie podejrzanych wpisów,
+
+podsumowanie turnieju,
+
+wskazówki „nad czym pracować” na podstawie danych,
+
+(opcjonalnie) benchmark do punktacji vs oczekiwanie.
+
+Eksport/udostępnianie wyników + archiwum turniejów.
+Efekt: aplikacja staje się czymś więcej niż notatnikiem.
+
