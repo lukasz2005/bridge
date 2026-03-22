@@ -92,6 +92,7 @@ function RoundInfoPanel({ tournamentId, currentRound, tableNames }: {
 }) {
   const { data: roundsData } = useGetTournamentRounds(tournamentId);
   const round = roundsData?.rounds.find((r) => r.roundNumber === currentRound);
+  const isIndividual = roundsData?.format === "individual";
 
   if (!roundsData || !round) return null;
 
@@ -118,36 +119,60 @@ function RoundInfoPanel({ tournamentId, currentRound, tableNames }: {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-white/5">
-              <div className="p-4">
-                <div className="text-xs font-bold uppercase tracking-widest text-blue-400 mb-2">NS</div>
-                {t.nsPair.length === 0 ? (
-                  <p className="text-muted-foreground text-sm italic">Brak</p>
-                ) : (
-                  <ul className="space-y-1">
-                    {t.nsPair.map((p, i) => (
-                      <li key={i} className="text-sm font-medium text-foreground">
-                        {p.fullName}{p.nickname ? <span className="text-xs text-muted-foreground ml-1">({p.nickname})</span> : null}
-                      </li>
-                    ))}
-                  </ul>
-                )}
+            {isIndividual ? (
+              <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-white/5">
+                {([
+                  { label: "N", name: "Północ", player: t.nsPair[0], cls: "text-blue-400", bg: "bg-blue-500/10 border-blue-500/20" },
+                  { label: "S", name: "Południe", player: t.nsPair[1], cls: "text-sky-400", bg: "bg-sky-500/10 border-sky-500/20" },
+                  { label: "E", name: "Wschód", player: t.ewPair[0], cls: "text-orange-400", bg: "bg-orange-500/10 border-orange-500/20" },
+                  { label: "W", name: "Zachód", player: t.ewPair[1], cls: "text-amber-400", bg: "bg-amber-500/10 border-amber-500/20" },
+                ] as const).map(({ label, name, player }) => (
+                  <div key={label} className="p-4">
+                    <div className={`text-xs font-bold uppercase tracking-widest mb-2 ${
+                      label === "N" ? "text-blue-400" : label === "S" ? "text-sky-400" : label === "E" ? "text-orange-400" : "text-amber-400"
+                    }`}>{label} ({name})</div>
+                    {player ? (
+                      <div className="text-sm font-medium text-foreground">
+                        {player.fullName}{player.nickname ? <span className="text-xs text-muted-foreground ml-1">({player.nickname})</span> : null}
+                      </div>
+                    ) : (
+                      <p className="text-muted-foreground text-sm italic">Brak</p>
+                    )}
+                  </div>
+                ))}
               </div>
-              <div className="p-4">
-                <div className="text-xs font-bold uppercase tracking-widest text-orange-400 mb-2">EW</div>
-                {t.ewPair.length === 0 ? (
-                  <p className="text-muted-foreground text-sm italic">Brak</p>
-                ) : (
-                  <ul className="space-y-1">
-                    {t.ewPair.map((p, i) => (
-                      <li key={i} className="text-sm font-medium text-foreground">
-                        {p.fullName}{p.nickname ? <span className="text-xs text-muted-foreground ml-1">({p.nickname})</span> : null}
-                      </li>
-                    ))}
-                  </ul>
-                )}
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-white/5">
+                <div className="p-4">
+                  <div className="text-xs font-bold uppercase tracking-widest text-blue-400 mb-2">NS (Północ–Południe)</div>
+                  {t.nsPair.length === 0 ? (
+                    <p className="text-muted-foreground text-sm italic">Brak</p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {t.nsPair.map((p, i) => (
+                        <li key={i} className="text-sm font-medium text-foreground">
+                          {p.fullName}{p.nickname ? <span className="text-xs text-muted-foreground ml-1">({p.nickname})</span> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div className="p-4">
+                  <div className="text-xs font-bold uppercase tracking-widest text-orange-400 mb-2">EW (Wschód–Zachód)</div>
+                  {t.ewPair.length === 0 ? (
+                    <p className="text-muted-foreground text-sm italic">Brak</p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {t.ewPair.map((p, i) => (
+                        <li key={i} className="text-sm font-medium text-foreground">
+                          {p.fullName}{p.nickname ? <span className="text-xs text-muted-foreground ml-1">({p.nickname})</span> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="px-5 pb-4 pt-2 border-t border-white/5 bg-secondary/20">
               <div className="flex flex-wrap gap-2">

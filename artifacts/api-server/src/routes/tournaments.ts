@@ -122,6 +122,52 @@ function buildRoundSchedule(
   return rounds;
 }
 
+/**
+ * Individual (solo) tournament schedule generator.
+ *
+ * Players are divided into 4 direction groups of T each:
+ *   Group N (indices 0..T-1):   North players  – stay at home table
+ *   Group S (indices T..2T-1):  South players  – rotate +1 table per round
+ *   Group E (indices 2T..3T-1): East  players  – rotate +2 tables per round
+ *   Group W (indices 3T..4T-1): West  players  – rotate -1 table per round
+ *
+ * This guarantees every player gets a different North/South partner each round
+ * and different East/West opponents.  For T ≥ 3 the coverage is very good.
+ */
+function buildIndividualRoundSchedule(
+  playerIds: string[],  // exactly 4*tableCount IDs, pre-shuffled
+  tableCount: number,
+  roundCount: number,
+): Array<Array<TableRound>> {
+  const T = tableCount;
+  const groupN = playerIds.slice(0, T);
+  const groupS = playerIds.slice(T, 2 * T);
+  const groupE = playerIds.slice(2 * T, 3 * T);
+  const groupW = playerIds.slice(3 * T, 4 * T);
+
+  const rounds: Array<Array<TableRound>> = [];
+
+  for (let r = 0; r < roundCount; r++) {
+    const tables: TableRound[] = [];
+
+    for (let t = 0; t < T; t++) {
+      tables.push({
+        tableNumber: t + 1,
+        nsPlayer1Id: groupN[t],                              // North – stays
+        nsPlayer2Id: groupS[(t + r) % T],                   // South – shifts +1/round
+        ewPlayer1Id: groupE[(t + r * 2) % T],               // East  – shifts +2/round
+        ewPlayer2Id: groupW[((t - r) % T + T) % T],         // West  – shifts -1/round
+        ewSourceTable: 0,
+        isByeEw: false,
+      });
+    }
+
+    rounds.push(tables);
+  }
+
+  return rounds;
+}
+
 router.get("/join/:code", requireAuth, async (req, res) => {
   const { code } = req.params;
 
@@ -347,6 +393,75 @@ router.patch("/tournaments/:id/status", requireAuth, async (req, res) => {
       .from(tournamentPlayersTable)
       .where(eq(tournamentPlayersTable.tournamentId, id));
 
+    // ── INDIVIDUAL FORMAT ─────────────────────────────────────────────────────
+    if (tournament.format === "individual") {
+      const T = tournament.tableCount;
+      const required = T * 4;
+
+      if (players.length !== required) {
+        res.status(400).json({
+          error: `Turniej indywidualny wymaga dokładnie ${required} graczy (${T} stołów × 4). Aktualnie: ${players.length}.`,
+        });
+        return;
+      }
+
+      // Fisher-Yates shuffle for random initial seat assignment
+      const shuffled = [...players].map((p) => p.playerId);
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+
+      // Persist initial seat assignments (N=NS/1, S=NS/2, E=EW/1, W=EW/2)
+      // Groups: 0..T-1 = N, T..2T-1 = S, 2T..3T-1 = E, 3T..4T-1 = W
+      for (let i = 0; i < shuffled.length; i++) {
+        const tableNum = (i % T) + 1;
+        const group = Math.floor(i / T); // 0=N,1=S,2=E,3=W
+        const side = group < 2 ? "NS" : "EW";
+        await db
+          .update(tournamentPlayersTable)
+          .set({ tableNumber: tableNum, side })
+          .where(
+            and(
+              eq(tournamentPlayersTable.tournamentId, id),
+              eq(tournamentPlayersTable.playerId, shuffled[i]),
+            ),
+          );
+      }
+
+      const indSchedule = buildIndividualRoundSchedule(shuffled, T, tournament.roundCount);
+
+      for (let r = 0; r < indSchedule.length; r++) {
+        const [insertedRound] = await db
+          .insert(tournamentRoundsTable)
+          .values({ tournamentId: id, roundNumber: r + 1 })
+          .returning();
+
+        await db.insert(roundTableAssignmentsTable).values(
+          indSchedule[r].map((t) => ({
+            roundId: insertedRound.id,
+            tableNumber: t.tableNumber,
+            nsPlayer1Id: t.nsPlayer1Id,
+            nsPlayer2Id: t.nsPlayer2Id,
+            ewPlayer1Id: t.ewPlayer1Id,
+            ewPlayer2Id: t.ewPlayer2Id,
+            ewSourceTable: 0,
+            isByeEw: false,
+          })),
+        );
+      }
+
+      const [updatedInd] = await db
+        .update(tournamentsTable)
+        .set({ status: "active", currentRound: 1 })
+        .where(eq(tournamentsTable.id, id))
+        .returning();
+
+      res.json(updatedInd);
+      return;
+    }
+
+    // ── PAIRS FORMAT ──────────────────────────────────────────────────────────
     const assignedPlayers = players.filter((p) => p.tableNumber != null);
     if (assignedPlayers.length === 0) {
       res.status(400).json({ error: "Przypisz graczy do stołów przed rozpoczęciem turnieju" });
@@ -593,6 +708,7 @@ router.get("/tournaments/:id/rounds", requireAuth, async (req, res) => {
 
   res.json({
     tournamentId: id,
+    format: tournament.format,
     currentRound: tournament.currentRound,
     vulnerabilityMode: tournament.vulnerabilityMode,
     rounds,

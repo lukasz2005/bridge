@@ -190,6 +190,7 @@ export interface RoundPlan {
 
 export interface TournamentRoundsResponse {
   tournamentId: string;
+  format?: string;
   currentRound?: number | null;
   vulnerabilityMode: string;
   rounds: RoundPlan[];

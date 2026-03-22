@@ -100,14 +100,19 @@ React + Vite frontend for the Bridge Tournament Manager. Key pages:
 - `/tournaments/:id` — Tournament detail with tabs: "Stoły" (tables setup) and "Plan rund" (round plan)
 - `/stol` or `/stol/:code` — Table view for players (join by code)
 
-Features implemented (Stage 1 & 2):
+Features implemented (Stage 1, 2 & 3):
 - Authentication (register/login/logout)
 - Player management (CRUD)
 - Tournament management: create, start (Rozpocznij), finish (Zakończ)
-- Mitchell movement round generation: NS stays, EW rotates each round
-- Odd table count support: bye pair handled per round
+- **Pairs format**: Mitchell movement (NS stays, EW rotates each round); odd table count uses bye pair
+- **Individual format**: Auto-assignment of 4 players per table (N/S/E/W) with group rotation algorithm:
+  - N group stays at home table; S shifts +1 table/round; E shifts +2 tables/round; W shifts -1 table/round
+  - Organizer view shows "Pula graczy" (player pool) instead of NS/EW table cards
+  - Start requires exactly tableCount × 4 players; seats are randomly auto-assigned at start
+  - Round plan shows N/S/E/W individual positions instead of NS/EW pair columns
 - Round plan view with deal info: dealer (N/E/S/W) and vulnerability (standard cycle 1-16)
-- Table view for players: shows current round assignments and deal info
+- Table view for players: shows current round assignments and deal info; supports N/S/E/W display for individual format
+- Player self-join flow: players join by code, get auto-assigned to player profile, see their table/seat
 
 ### `scripts` (`@workspace/scripts`)
 

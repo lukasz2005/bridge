@@ -192,7 +192,7 @@ function VulnBadge({ vuln }: { vuln: string }) {
   return <span className={`text-xs font-medium px-2 py-0.5 rounded border ${info.cls}`}>{info.label}</span>;
 }
 
-function RoundPlanView({ round, tableNames }: { round: RoundPlan; tableNames: Record<string, string> }) {
+function RoundPlanView({ round, tableNames, isIndividual }: { round: RoundPlan; tableNames: Record<string, string>; isIndividual?: boolean }) {
   return (
     <div className="space-y-4">
       {round.tables.map((t) => (
@@ -207,36 +207,58 @@ function RoundPlanView({ round, tableNames }: { round: RoundPlan; tableNames: Re
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-white/5">
-            <div className="p-4">
-              <div className="text-xs font-bold uppercase tracking-widest text-blue-400 mb-3">NS (Północ–Południe)</div>
-              {t.nsPair.length === 0 ? (
-                <p className="text-muted-foreground text-sm italic">Brak graczy</p>
-              ) : (
-                <ul className="space-y-1">
-                  {t.nsPair.map((p, i) => (
-                    <li key={i} className="text-sm font-medium text-foreground">
-                      {p.fullName}{p.nickname ? <span className="text-xs text-muted-foreground ml-1">({p.nickname})</span> : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
+          {isIndividual ? (
+            <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-white/5">
+              {([
+                { label: "N", name: "Północ", player: t.nsPair[0], colorCls: "text-blue-400" },
+                { label: "S", name: "Południe", player: t.nsPair[1], colorCls: "text-sky-400" },
+                { label: "E", name: "Wschód", player: t.ewPair[0], colorCls: "text-orange-400" },
+                { label: "W", name: "Zachód", player: t.ewPair[1], colorCls: "text-amber-400" },
+              ] as const).map(({ label, name, player, colorCls }) => (
+                <div key={label} className="p-4">
+                  <div className={`text-xs font-bold uppercase tracking-widest mb-3 ${colorCls}`}>{label} – {name}</div>
+                  {player ? (
+                    <div className="text-sm font-medium text-foreground">
+                      {player.fullName}{player.nickname ? <span className="text-xs text-muted-foreground ml-1">({player.nickname})</span> : null}
+                    </div>
+                  ) : (
+                    <p className="text-muted-foreground text-sm italic">Brak</p>
+                  )}
+                </div>
+              ))}
             </div>
-            <div className="p-4">
-              <div className="text-xs font-bold uppercase tracking-widest text-orange-400 mb-3">EW (Wschód–Zachód)</div>
-              {t.ewPair.length === 0 ? (
-                <p className="text-muted-foreground text-sm italic">Brak graczy</p>
-              ) : (
-                <ul className="space-y-1">
-                  {t.ewPair.map((p, i) => (
-                    <li key={i} className="text-sm font-medium text-foreground">
-                      {p.fullName}{p.nickname ? <span className="text-xs text-muted-foreground ml-1">({p.nickname})</span> : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-white/5">
+              <div className="p-4">
+                <div className="text-xs font-bold uppercase tracking-widest text-blue-400 mb-3">NS (Północ–Południe)</div>
+                {t.nsPair.length === 0 ? (
+                  <p className="text-muted-foreground text-sm italic">Brak graczy</p>
+                ) : (
+                  <ul className="space-y-1">
+                    {t.nsPair.map((p, i) => (
+                      <li key={i} className="text-sm font-medium text-foreground">
+                        {p.fullName}{p.nickname ? <span className="text-xs text-muted-foreground ml-1">({p.nickname})</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div className="p-4">
+                <div className="text-xs font-bold uppercase tracking-widest text-orange-400 mb-3">EW (Wschód–Zachód)</div>
+                {t.ewPair.length === 0 ? (
+                  <p className="text-muted-foreground text-sm italic">Brak graczy</p>
+                ) : (
+                  <ul className="space-y-1">
+                    {t.ewPair.map((p, i) => (
+                      <li key={i} className="text-sm font-medium text-foreground">
+                        {p.fullName}{p.nickname ? <span className="text-xs text-muted-foreground ml-1">({p.nickname})</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="px-5 pb-4 pt-2 border-t border-white/5 bg-secondary/20">
             <div className="text-xs text-muted-foreground mb-2 font-medium uppercase tracking-wider">Rozdania</div>
@@ -509,7 +531,10 @@ export default function TournamentDetail() {
                 Struktura: <span className="text-foreground font-medium">{tournament.tableCount} stołów · {tournament.roundCount} rund · {tournament.dealsPerRound} rozdań/rundę</span>
               </div>
               <div className="bg-secondary/50 rounded-lg px-3 py-1.5 border border-white/5">
-                Gracze: <span className="text-foreground font-medium">{assignedPlayers.length} przypisanych{unassignedPlayers.length > 0 && `, ${unassignedPlayers.length} bez stołu`}</span>
+                {tournament.format === "individual"
+                  ? <>Gracze: <span className={`font-medium ${tournament.players.length === tournament.tableCount * 4 ? "text-green-400" : "text-foreground"}`}>{tournament.players.length} / {tournament.tableCount * 4}</span></>
+                  : <>Gracze: <span className="text-foreground font-medium">{assignedPlayers.length} przypisanych{unassignedPlayers.length > 0 && `, ${unassignedPlayers.length} bez stołu`}</span></>
+                }
               </div>
               {isActive && (
                 <div className="bg-primary/10 border border-primary/20 rounded-lg px-3 py-1.5">
@@ -592,7 +617,9 @@ export default function TournamentDetail() {
       {activeTab === "tables" && (
         <div className="space-y-8">
           <div className="flex items-center justify-between">
-            <h2 className="text-2xl font-display font-bold">Stoły</h2>
+            <h2 className="text-2xl font-display font-bold">
+              {tournament.format === "individual" ? "Pula graczy" : "Stoły"}
+            </h2>
             {isDraft && (
               <Button onClick={() => setIsAddPlayerOpen(true)}>
                 <UserPlus className="h-4 w-4 mr-2" />
@@ -608,49 +635,104 @@ export default function TournamentDetail() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {tables.map((tableNum) => {
-              const tablePlayers = tournament.players.filter((p) => p.tableNumber === tableNum);
-              return (
-                <TableCard
-                  key={tableNum}
-                  tableNum={tableNum}
-                  tableName={getTableName(tableNum)}
-                  players={tablePlayers}
-                  allPlayers={allPlayers ?? []}
-                  onUpdateAssignment={handleUpdateAssignment}
-                  onRemovePlayer={handleRemovePlayer}
-                  onSaveName={handleSaveTableName}
-                  isUpdating={updateTableNamesMutation.isPending}
-                />
-              );
-            })}
-          </div>
-
-          {unassignedPlayers.length > 0 && (
-            <div>
-              <h3 className="text-lg font-semibold text-muted-foreground mb-3 flex items-center gap-2">
-                <Users className="h-4 w-4" />
-                Bez przypisania ({unassignedPlayers.length})
-              </h3>
-              <div className="glass-panel rounded-2xl overflow-hidden border border-white/10">
-                <div className="divide-y divide-white/5">
-                  {unassignedPlayers.map((tp) => (
-                    <div key={tp.id} className="flex items-center justify-between px-5 py-3 hover:bg-white/[0.02] transition-colors">
-                      <div>
-                        <div className="font-medium text-foreground text-sm">{tp.player?.fullName}</div>
-                        {tp.player?.nickname && <div className="text-xs text-muted-foreground">{tp.player.nickname}</div>}
-                      </div>
-                      {isDraft && (
-                        <button onClick={() => handleRemovePlayer(tp.playerId)} className="text-muted-foreground hover:text-destructive transition-colors p-1 rounded" title="Usuń z turnieju">
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      )}
+          {tournament.format === "individual" ? (
+            /* ── INDIVIDUAL format: show player pool ── */
+            <div className="space-y-4">
+              {isDraft && (() => {
+                const ready = tournament.players.length === tournament.tableCount * 4;
+                return (
+                  <div className={`rounded-xl border px-5 py-4 flex items-start gap-3 text-sm ${ready ? "bg-green-500/10 border-green-500/20" : "bg-secondary/40 border-white/10"}`}>
+                    <Users className={`h-4 w-4 shrink-0 mt-0.5 ${ready ? "text-green-400" : "text-muted-foreground"}`} />
+                    <div>
+                      <p className="font-medium text-foreground mb-0.5">
+                        {tournament.players.length} / {tournament.tableCount * 4} graczy dodanych
+                      </p>
+                      <p className={ready ? "text-green-300" : "text-muted-foreground"}>
+                        {ready
+                          ? "Gotowe! Możesz rozpocząć turniej. Miejsca N/S/E/W zostaną losowo przydzielone."
+                          : `Potrzeba jeszcze ${tournament.tableCount * 4 - tournament.players.length} graczy, aby rozpocząć.`}
+                      </p>
                     </div>
-                  ))}
-                </div>
+                  </div>
+                );
+              })()}
+
+              <div className="glass-panel rounded-2xl overflow-hidden border border-white/10">
+                {tournament.players.length === 0 ? (
+                  <div className="px-6 py-10 text-center text-muted-foreground text-sm">
+                    <Users className="h-8 w-8 mx-auto mb-3 opacity-30" />
+                    Brak graczy. Kliknij "Dodaj gracza", aby dodać uczestników turnieju.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-white/5">
+                    {tournament.players.map((tp, idx) => (
+                      <div key={tp.id} className="flex items-center justify-between px-5 py-3 hover:bg-white/[0.02] transition-colors">
+                        <div className="flex items-center gap-3">
+                          <span className="text-xs text-muted-foreground font-mono w-6 text-right">{idx + 1}.</span>
+                          <div>
+                            <div className="font-medium text-foreground text-sm">{tp.player?.fullName}</div>
+                            {tp.player?.nickname && <div className="text-xs text-muted-foreground">{tp.player.nickname}</div>}
+                          </div>
+                        </div>
+                        {isDraft && (
+                          <button onClick={() => handleRemovePlayer(tp.playerId)} className="text-muted-foreground hover:text-destructive transition-colors p-1 rounded" title="Usuń z turnieju">
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
+          ) : (
+            /* ── PAIRS format: show table cards ── */
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {tables.map((tableNum) => {
+                  const tablePlayers = tournament.players.filter((p) => p.tableNumber === tableNum);
+                  return (
+                    <TableCard
+                      key={tableNum}
+                      tableNum={tableNum}
+                      tableName={getTableName(tableNum)}
+                      players={tablePlayers}
+                      allPlayers={allPlayers ?? []}
+                      onUpdateAssignment={handleUpdateAssignment}
+                      onRemovePlayer={handleRemovePlayer}
+                      onSaveName={handleSaveTableName}
+                      isUpdating={updateTableNamesMutation.isPending}
+                    />
+                  );
+                })}
+              </div>
+
+              {unassignedPlayers.length > 0 && (
+                <div>
+                  <h3 className="text-lg font-semibold text-muted-foreground mb-3 flex items-center gap-2">
+                    <Users className="h-4 w-4" />
+                    Bez przypisania ({unassignedPlayers.length})
+                  </h3>
+                  <div className="glass-panel rounded-2xl overflow-hidden border border-white/10">
+                    <div className="divide-y divide-white/5">
+                      {unassignedPlayers.map((tp) => (
+                        <div key={tp.id} className="flex items-center justify-between px-5 py-3 hover:bg-white/[0.02] transition-colors">
+                          <div>
+                            <div className="font-medium text-foreground text-sm">{tp.player?.fullName}</div>
+                            {tp.player?.nickname && <div className="text-xs text-muted-foreground">{tp.player.nickname}</div>}
+                          </div>
+                          {isDraft && (
+                            <button onClick={() => handleRemovePlayer(tp.playerId)} className="text-muted-foreground hover:text-destructive transition-colors p-1 rounded" title="Usuń z turnieju">
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
@@ -662,7 +744,11 @@ export default function TournamentDetail() {
             <div className="glass-panel rounded-2xl p-12 text-center border border-white/10">
               <CalendarDays className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-50" />
               <h3 className="text-lg font-bold text-foreground mb-2">Plan rund zostanie wygenerowany po starcie</h3>
-              <p className="text-muted-foreground text-sm mb-6">Przypisz graczy do stołów, a następnie kliknij "Rozpocznij turniej".</p>
+              <p className="text-muted-foreground text-sm mb-6">
+                {tournament.format === "individual"
+                  ? `Dodaj ${tournament.tableCount * 4} graczy do puli, a następnie kliknij "Rozpocznij turniej". Miejsca N/S/E/W zostaną przydzielone automatycznie.`
+                  : `Przypisz graczy do stołów, a następnie kliknij "Rozpocznij turniej".`}
+              </p>
               <Button onClick={handleStartTournament} isLoading={updateStatusMutation.isPending}>
                 <Play className="h-4 w-4 mr-2" />
                 Rozpocznij turniej
@@ -742,7 +828,7 @@ export default function TournamentDetail() {
               </div>
 
               {currentRoundData && (
-                <RoundPlanView round={currentRoundData} tableNames={localTableNames} />
+                <RoundPlanView round={currentRoundData} tableNames={localTableNames} isIndividual={roundsData?.format === "individual" || tournament.format === "individual"} />
               )}
             </>
           )}
@@ -759,7 +845,7 @@ export default function TournamentDetail() {
       <Dialog
         isOpen={isAddPlayerOpen}
         onClose={() => { setIsAddPlayerOpen(false); form.reset(); }}
-        title="Przypisz gracza do turnieju"
+        title={tournament.format === "individual" ? "Dodaj gracza do turnieju" : "Przypisz gracza do turnieju"}
       >
         <form onSubmit={form.handleSubmit(onAddPlayer)} className="space-y-6 mt-4">
           <div className="space-y-4">
@@ -781,51 +867,65 @@ export default function TournamentDetail() {
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-4 pt-2 border-t border-white/5">
-              <div>
-                <label className="text-sm font-medium text-foreground mb-1.5 block">Stół (opcja)</label>
-                <Select
-                  {...form.register("tableNumber")}
-                  options={[
-                    { label: "— brak —", value: "" },
-                    ...tables.map((n) => ({ label: getTableName(n), value: String(n) })),
-                  ]}
-                />
+            {tournament.format === "individual" ? (
+              <div className="rounded-lg px-4 py-3 bg-primary/10 border border-primary/20 text-xs text-primary/80">
+                W turnieju indywidualnym miejsca (N/S/E/W) i stoły zostaną losowo przydzielone przez system przy starcie.
               </div>
-              <div>
-                <label className="text-sm font-medium text-foreground mb-1.5 block">Strona (opcja)</label>
-                <Select
-                  {...form.register("side")}
-                  options={[
-                    { label: "—", value: "" },
-                    { label: "NS", value: "NS" },
-                    { label: "EW", value: "EW" },
-                  ]}
-                />
-              </div>
-            </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-4 pt-2 border-t border-white/5">
+                  <div>
+                    <label className="text-sm font-medium text-foreground mb-1.5 block">Stół (opcja)</label>
+                    <Select
+                      {...form.register("tableNumber")}
+                      options={[
+                        { label: "— brak —", value: "" },
+                        ...tables.map((n) => ({ label: getTableName(n), value: String(n) })),
+                      ]}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-foreground mb-1.5 block">Strona (opcja)</label>
+                    <Select
+                      {...form.register("side")}
+                      options={[
+                        { label: "—", value: "" },
+                        { label: "NS", value: "NS" },
+                        { label: "EW", value: "EW" },
+                      ]}
+                    />
+                  </div>
+                </div>
 
-            {selectedTable && (
-              <div className="text-xs rounded-lg px-3 py-2 bg-secondary/50 border border-white/5 space-y-1">
-                {tableIsFull ? (
-                  <p className="text-destructive font-medium">Ten stół jest pełny (4/4 graczy). Wybierz inny stół.</p>
-                ) : (
-                  <>
-                    <p className="text-muted-foreground">
-                      {getTableName(Number(selectedTable))}: <span className={playersAtSelectedTable.length >= 3 ? "text-amber-400" : "text-foreground"}>{playersAtSelectedTable.length}/4 graczy</span>
-                    </p>
-                    {sideIsFull && (
-                      <p className="text-destructive font-medium">Strona {selectedSide} jest już zajęta (2/2). Wybierz drugą stronę.</p>
+                {selectedTable && (
+                  <div className="text-xs rounded-lg px-3 py-2 bg-secondary/50 border border-white/5 space-y-1">
+                    {tableIsFull ? (
+                      <p className="text-destructive font-medium">Ten stół jest pełny (4/4 graczy). Wybierz inny stół.</p>
+                    ) : (
+                      <>
+                        <p className="text-muted-foreground">
+                          {getTableName(Number(selectedTable))}: <span className={playersAtSelectedTable.length >= 3 ? "text-amber-400" : "text-foreground"}>{playersAtSelectedTable.length}/4 graczy</span>
+                        </p>
+                        {sideIsFull && (
+                          <p className="text-destructive font-medium">Strona {selectedSide} jest już zajęta (2/2). Wybierz drugą stronę.</p>
+                        )}
+                      </>
                     )}
-                  </>
+                  </div>
                 )}
-              </div>
+              </>
             )}
           </div>
 
           <div className="flex justify-end gap-3 pt-4">
             <Button type="button" variant="ghost" onClick={() => { setIsAddPlayerOpen(false); form.reset(); }}>Anuluj</Button>
-            <Button type="submit" isLoading={addPlayerMutation.isPending} disabled={availablePlayers.length === 0 || tableIsFull || sideIsFull}>Dodaj</Button>
+            <Button
+              type="submit"
+              isLoading={addPlayerMutation.isPending}
+              disabled={availablePlayers.length === 0 || (tournament.format !== "individual" && (tableIsFull || sideIsFull))}
+            >
+              Dodaj
+            </Button>
           </div>
         </form>
       </Dialog>
