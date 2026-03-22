@@ -25,6 +25,7 @@ import type {
   LoginRequest,
   Player,
   RegisterRequest,
+  SelfJoinResponse,
   SuccessResponse,
   Tournament,
   TournamentDetail,
@@ -1454,6 +1455,50 @@ export const useJoinTournament = <
   };
   query.queryKey = queryOptions.queryKey;
   return query;
+};
+
+export const selfJoinTournamentByCodeUrl = (code: string) => {
+  return `/api/join/${code}/self`;
+};
+
+export const selfJoinTournamentByCode = async (
+  code: string,
+  options?: RequestInit,
+): Promise<SelfJoinResponse> => {
+  return customFetch<SelfJoinResponse>(selfJoinTournamentByCodeUrl(code), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export type SelfJoinTournamentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof selfJoinTournamentByCode>>
+>;
+export type SelfJoinTournamentMutationError = ErrorType<ErrorResponse>;
+
+export const useSelfJoinTournament = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof selfJoinTournamentByCode>>,
+    TError,
+    { code: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof selfJoinTournamentByCode>>,
+  TError,
+  { code: string },
+  TContext
+> => {
+  const { mutation: mutationOptions, request: requestOptions } = options ?? {};
+  return useMutation({
+    mutationFn: ({ code }: { code: string }) =>
+      selfJoinTournamentByCode(code, requestOptions),
+    ...mutationOptions,
+  });
 };
 
 export const getUpdateTableNamesUrl = (id: string) => {

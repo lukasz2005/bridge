@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, tournamentsTable, tournamentPlayersTable, playersTable, tournamentRoundsTable, roundTableAssignmentsTable } from "@workspace/db";
-import { eq, and, inArray } from "drizzle-orm";
+import { eq, and, inArray, or } from "drizzle-orm";
 import { requireAuth } from "../middlewares/authMiddleware.js";
 import { createTournamentSchema } from "@workspace/db";
 import { z } from "zod/v4";
@@ -148,6 +148,7 @@ router.get("/join/:code", requireAuth, async (req, res) => {
         nickname: playersTable.nickname,
         email: playersTable.email,
         phone: playersTable.phone,
+        userId: playersTable.userId,
         createdAt: playersTable.createdAt,
       },
     })
@@ -155,8 +156,84 @@ router.get("/join/:code", requireAuth, async (req, res) => {
     .leftJoin(playersTable, eq(tournamentPlayersTable.playerId, playersTable.id))
     .where(eq(tournamentPlayersTable.tournamentId, tournament.id));
 
+  const userId = req.user!.id;
+  const userEmail = req.user!.email;
+
+  const myEntry = tournamentPlayers.find(
+    (tp) => tp.player?.userId === userId || (userEmail && tp.player?.email === userEmail),
+  );
+
   const { organizerId, ...publicTournament } = tournament;
-  res.json({ ...publicTournament, players: tournamentPlayers });
+  res.json({
+    ...publicTournament,
+    players: tournamentPlayers,
+    myPlayerId: myEntry?.playerId ?? null,
+    myTableNumber: myEntry?.tableNumber ?? null,
+    mySide: myEntry?.side ?? null,
+  });
+});
+
+router.post("/join/:code/self", requireAuth, async (req, res) => {
+  const { code } = req.params;
+  const userId = req.user!.id;
+  const userEmail = req.user!.email;
+  const userFullName = req.user!.fullName;
+
+  const [tournament] = await db
+    .select()
+    .from(tournamentsTable)
+    .where(eq(tournamentsTable.joinCode, code.toUpperCase()));
+
+  if (!tournament) {
+    res.status(404).json({ error: "Nie znaleziono turnieju o tym kodzie" });
+    return;
+  }
+
+  const existingPlayers = await db
+    .select()
+    .from(tournamentPlayersTable)
+    .innerJoin(playersTable, eq(tournamentPlayersTable.playerId, playersTable.id))
+    .where(
+      and(
+        eq(tournamentPlayersTable.tournamentId, tournament.id),
+        or(eq(playersTable.userId, userId), userEmail ? eq(playersTable.email, userEmail) : eq(playersTable.userId, userId)),
+      ),
+    );
+
+  if (existingPlayers.length > 0) {
+    res.json({ success: true, alreadyJoined: true });
+    return;
+  }
+
+  let [myPlayer] = await db
+    .select()
+    .from(playersTable)
+    .where(or(eq(playersTable.userId, userId), userEmail ? eq(playersTable.email, userEmail) : eq(playersTable.userId, userId)))
+    .limit(1);
+
+  if (!myPlayer) {
+    const [created] = await db
+      .insert(playersTable)
+      .values({
+        fullName: userFullName,
+        email: userEmail ?? undefined,
+        userId,
+        createdBy: userId,
+      })
+      .returning();
+    myPlayer = created;
+  } else if (!myPlayer.userId) {
+    await db.update(playersTable).set({ userId }).where(eq(playersTable.id, myPlayer.id));
+  }
+
+  await db.insert(tournamentPlayersTable).values({
+    tournamentId: tournament.id,
+    playerId: myPlayer.id,
+    tableNumber: null,
+    side: null,
+  });
+
+  res.json({ success: true, alreadyJoined: false, playerId: myPlayer.id });
 });
 
 router.get("/tournaments", requireAuth, async (req, res) => {

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useRoute, useLocation, Link } from "wouter";
-import { useJoinTournament, useGetTournamentRounds, useLogout } from "@workspace/api-client-react";
+import { useJoinTournament, useGetTournamentRounds, useLogout, useSelfJoinTournament, getJoinTournamentQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Users, Hash, RefreshCw, ArrowLeft, LogOut, CalendarDays } from "lucide-react";
+import { Users, Hash, RefreshCw, ArrowLeft, LogOut, CalendarDays, UserCheck, UserPlus, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/use-auth";
@@ -24,13 +24,27 @@ function TableCard({
   ns,
   ew,
   isHighlighted,
+  myPlayerId,
 }: {
   tableNumber: number;
   tableName?: string;
-  ns: { fullName: string; nickname?: string | null }[];
-  ew: { fullName: string; nickname?: string | null }[];
+  ns: { fullName: string; nickname?: string | null; playerId?: string }[];
+  ew: { fullName: string; nickname?: string | null; playerId?: string }[];
   isHighlighted?: boolean;
+  myPlayerId?: string | null;
 }) {
+  const renderPlayer = (p: { fullName: string; nickname?: string | null; playerId?: string }, i: number) => {
+    const isMe = !!myPlayerId && p.playerId === myPlayerId;
+    return (
+      <li key={i} className={`flex items-center gap-1.5 ${isMe ? "text-primary font-bold" : ""}`}>
+        {isMe && <UserCheck className="h-3.5 w-3.5 shrink-0 text-primary" />}
+        <span className={isMe ? "text-primary" : "font-medium text-foreground"}>{p.fullName}</span>
+        {p.nickname && <span className="text-xs text-muted-foreground">({p.nickname})</span>}
+        {isMe && <span className="text-xs text-primary/70 ml-0.5">– ty</span>}
+      </li>
+    );
+  };
+
   return (
     <div className={`glass-panel rounded-2xl p-6 border ${isHighlighted ? "border-primary/50 ring-1 ring-primary/30" : "border-white/10"}`}>
       <div className="flex items-center gap-3 mb-5">
@@ -39,7 +53,12 @@ function TableCard({
         </div>
         <div>
           <h3 className="text-lg font-bold text-foreground">{tableName || `Stół ${tableNumber}`}</h3>
-          {isHighlighted && <div className="text-xs text-primary/80">Twój stół</div>}
+          {isHighlighted && (
+            <div className="flex items-center gap-1 text-xs text-primary/80 mt-0.5">
+              <MapPin className="h-3 w-3" />
+              Twój stół
+            </div>
+          )}
         </div>
       </div>
 
@@ -49,14 +68,7 @@ function TableCard({
           {ns.length === 0 ? (
             <p className="text-muted-foreground text-sm italic">Brak graczy</p>
           ) : (
-            <ul className="space-y-2">
-              {ns.map((p, i) => (
-                <li key={i}>
-                  <span className="font-medium text-foreground">{p.fullName}</span>
-                  {p.nickname && <span className="text-xs text-muted-foreground ml-1">({p.nickname})</span>}
-                </li>
-              ))}
-            </ul>
+            <ul className="space-y-2">{ns.map(renderPlayer)}</ul>
           )}
         </div>
 
@@ -65,14 +77,7 @@ function TableCard({
           {ew.length === 0 ? (
             <p className="text-muted-foreground text-sm italic">Brak graczy</p>
           ) : (
-            <ul className="space-y-2">
-              {ew.map((p, i) => (
-                <li key={i}>
-                  <span className="font-medium text-foreground">{p.fullName}</span>
-                  {p.nickname && <span className="text-xs text-muted-foreground ml-1">({p.nickname})</span>}
-                </li>
-              ))}
-            </ul>
+            <ul className="space-y-2">{ew.map(renderPlayer)}</ul>
           )}
         </div>
       </div>
@@ -163,7 +168,17 @@ function RoundInfoPanel({ tournamentId, currentRound, tableNames }: {
 }
 
 function TournamentView({ code }: { code: string }) {
+  const queryClient = useQueryClient();
   const { data: tournament, isLoading, isError, refetch, isFetching } = useJoinTournament(code);
+  const selfJoinMutation = useSelfJoinTournament();
+
+  const handleSelfJoin = () => {
+    selfJoinMutation.mutate({ code }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getJoinTournamentQueryKey(code) });
+      },
+    });
+  };
 
   if (isLoading) {
     return (
@@ -217,18 +232,22 @@ function TournamentView({ code }: { code: string }) {
   const isActive = tournament.status === "active";
   const currentRound = tournament.currentRound ?? 1;
   const tableNamesMap = (tournament.tableNames ?? {}) as Record<string, string>;
+  const myPlayerId = tournament.myPlayerId ?? null;
+  const myTableNumber = tournament.myTableNumber ?? null;
+  const amIRegistered = !!myPlayerId;
 
   // Build initial seat map (for non-active view)
-  const tables: Map<number, { ns: typeof tournament.players; ew: typeof tournament.players }> = new Map();
+  const tables: Map<number, { ns: { fullName: string; nickname?: string | null; playerId: string }[]; ew: { fullName: string; nickname?: string | null; playerId: string }[] }> = new Map();
   for (let i = 1; i <= tournament.tableCount; i++) {
     tables.set(i, { ns: [], ew: [] });
   }
   for (const tp of tournament.players) {
     if (tp.tableNumber) {
       const table = tables.get(tp.tableNumber) ?? { ns: [], ew: [] };
-      if (tp.side === "NS") table.ns.push(tp);
-      else if (tp.side === "EW") table.ew.push(tp);
-      else table.ns.push(tp);
+      const entry = { fullName: tp.player?.fullName ?? "?", nickname: tp.player?.nickname, playerId: tp.playerId };
+      if (tp.side === "NS") table.ns.push(entry);
+      else if (tp.side === "EW") table.ew.push(entry);
+      else table.ns.push(entry);
       tables.set(tp.tableNumber, table);
     }
   }
@@ -277,6 +296,64 @@ function TournamentView({ code }: { code: string }) {
         </div>
       </div>
 
+      {/* Player status panel */}
+      {!amIRegistered ? (
+        <div className="mb-8 glass-panel rounded-2xl p-6 border border-cyan-500/30 bg-cyan-500/5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="h-10 w-10 rounded-xl bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center shrink-0">
+                <UserPlus className="h-5 w-5 text-cyan-400" />
+              </div>
+              <div>
+                <h3 className="font-bold text-foreground">Nie jesteś jeszcze uczestnikiem</h3>
+                <p className="text-sm text-muted-foreground mt-0.5">
+                  Dołącz do turnieju, żeby organizator mógł przypisać Ci miejsce przy stole.
+                </p>
+              </div>
+            </div>
+            <Button
+              onClick={handleSelfJoin}
+              isLoading={selfJoinMutation.isPending}
+              className="shrink-0"
+            >
+              <UserPlus className="h-4 w-4 mr-2" />
+              Dołącz do turnieju
+            </Button>
+          </div>
+          {selfJoinMutation.isError && (
+            <p className="mt-3 text-sm text-destructive">Nie udało się dołączyć. Spróbuj ponownie.</p>
+          )}
+        </div>
+      ) : myTableNumber === null ? (
+        <div className="mb-8 glass-panel rounded-2xl p-6 border border-yellow-500/30 bg-yellow-500/5">
+          <div className="flex items-start gap-3">
+            <div className="h-10 w-10 rounded-xl bg-yellow-500/20 border border-yellow-500/30 flex items-center justify-center shrink-0">
+              <UserCheck className="h-5 w-5 text-yellow-400" />
+            </div>
+            <div>
+              <h3 className="font-bold text-foreground">Jesteś na liście uczestników</h3>
+              <p className="text-sm text-muted-foreground mt-0.5">
+                Czekasz na przypisanie do stołu przez organizatora. Odśwież stronę, żeby zobaczyć aktualizacje.
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="mb-8 glass-panel rounded-2xl p-6 border border-primary/30 bg-primary/5">
+          <div className="flex items-start gap-3">
+            <div className="h-10 w-10 rounded-xl bg-primary/20 border border-primary/30 flex items-center justify-center shrink-0">
+              <MapPin className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <h3 className="font-bold text-foreground">Twoje miejsce: Stół {myTableNumber}</h3>
+              <p className="text-sm text-muted-foreground mt-0.5">
+                Twoje przypisanie jest zaznaczone poniżej.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Active tournament: show current round plan */}
       {isActive && (
         <RoundInfoPanel
@@ -311,8 +388,10 @@ function TournamentView({ code }: { code: string }) {
               key={tableNum}
               tableNumber={tableNum}
               tableName={tableNamesMap[String(tableNum)]}
-              ns={ns.map((tp) => ({ fullName: tp.player?.fullName ?? "?", nickname: tp.player?.nickname }))}
-              ew={ew.map((tp) => ({ fullName: tp.player?.fullName ?? "?", nickname: tp.player?.nickname }))}
+              ns={ns}
+              ew={ew}
+              isHighlighted={myTableNumber === tableNum}
+              myPlayerId={myPlayerId}
             />
           ))}
         </div>
@@ -324,11 +403,18 @@ function TournamentView({ code }: { code: string }) {
           <div className="flex flex-wrap gap-2">
             {tournament.players
               .filter((p) => !p.tableNumber)
-              .map((tp) => (
-                <span key={tp.id} className="bg-secondary/50 rounded-lg px-3 py-1.5 text-sm font-medium text-foreground border border-white/5">
-                  {tp.player?.fullName}
-                </span>
-              ))}
+              .map((tp) => {
+                const isMe = myPlayerId === tp.playerId;
+                return (
+                  <span
+                    key={tp.id}
+                    className={`rounded-lg px-3 py-1.5 text-sm font-medium border ${isMe ? "bg-primary/20 text-primary border-primary/30" : "bg-secondary/50 text-foreground border-white/5"}`}
+                  >
+                    {tp.player?.fullName}
+                    {isMe && " (ty)"}
+                  </span>
+                );
+              })}
           </div>
         </div>
       )}

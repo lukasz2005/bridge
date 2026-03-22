@@ -20,6 +20,15 @@ export interface TournamentPublic {
   tableNames: Record<string, string>;
   currentRound?: number | null;
   players: TournamentPlayer[];
+  myPlayerId?: string | null;
+  myTableNumber?: number | null;
+  mySide?: string | null;
+}
+
+export interface SelfJoinResponse {
+  success: boolean;
+  alreadyJoined?: boolean;
+  playerId?: string;
 }
 export interface HealthStatus {
   status: string;
