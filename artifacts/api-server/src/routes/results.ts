@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, tournamentsTable, boardResultsTable, tournamentRoundsTable, roundTableAssignmentsTable } from "@workspace/db";
+import { db, tournamentsTable, boardResultsTable, tournamentPlayersTable, playersTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { requireAuth } from "../middlewares/authMiddleware.js";
 import { calculateBridgeScore } from "../utils/bridgeScoring.js";
@@ -16,6 +16,25 @@ function getBoardVulnerability(absoluteBoardNumber: number, vulnerabilityMode: s
   if (vulnerabilityMode === "all_none") return "none";
   const idx = (absoluteBoardNumber - 1) % 16;
   return VULNERABILITY_STANDARD[idx];
+}
+
+/**
+ * Check if a user has access to a tournament (is organizer or registered participant).
+ */
+async function isTournamentParticipant(tournamentId: string, userId: string, organizerId: string): Promise<boolean> {
+  if (organizerId === userId) return true;
+  const rows = await db
+    .select({ id: tournamentPlayersTable.id })
+    .from(tournamentPlayersTable)
+    .innerJoin(playersTable, eq(playersTable.id, tournamentPlayersTable.playerId))
+    .where(
+      and(
+        eq(tournamentPlayersTable.tournamentId, tournamentId),
+        eq(playersTable.userId, userId),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
 }
 
 const submitResultSchema = z.object({
@@ -46,6 +65,13 @@ router.post("/tournaments/:id/results", requireAuth, async (req, res) => {
 
   if (tournament.status === "draft") {
     res.status(409).json({ error: "Turniej jeszcze nie rozpoczęty" });
+    return;
+  }
+
+  const userId = req.user!.id;
+  const hasAccess = await isTournamentParticipant(id, userId, tournament.organizerId);
+  if (!hasAccess) {
+    res.status(403).json({ error: "Brak uprawnień do wpisywania wyników w tym turnieju" });
     return;
   }
 
@@ -110,6 +136,13 @@ router.get("/tournaments/:id/results", requireAuth, async (req, res) => {
 
   if (!tournament) {
     res.status(404).json({ error: "Turniej nie znaleziony" });
+    return;
+  }
+
+  const userId = req.user!.id;
+  const hasAccess = await isTournamentParticipant(id, userId, tournament.organizerId);
+  if (!hasAccess) {
+    res.status(403).json({ error: "Brak uprawnień do przeglądania wyników tego turnieju" });
     return;
   }
 

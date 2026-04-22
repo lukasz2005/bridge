@@ -15,6 +15,17 @@ export function isVulnerable(declarer: Direction, vulnerability: Vulnerability):
  * Calculate bridge score from NS perspective.
  * result: 0 = made exactly, +n = overtricks, -n = undertricks
  * Returns positive if NS gains points, negative if EW gains points.
+ *
+ * Scoring reference (Laws of Duplicate Bridge):
+ * - Trick points: C/D = 20/trick, H/S = 30/trick, NT = 40+30*(level-1)
+ * - After doubles/redoubles, trick points are multiplied 2x / 4x
+ * - Game bonus: contract trick score >= 100 → 300 (non-vul) / 500 (vul)
+ * - Partscore bonus: contract trick score < 100 → 50
+ * - Small slam bonus: +500 (non-vul) / +750 (vul)  [additive on top of game bonus]
+ * - Grand slam bonus: +1000 (non-vul) / +1500 (vul) [additive on top of game bonus]
+ * - Insult bonus: +50 doubled / +100 redoubled
+ * - Doubled undertricks: first 100/200 (non-vul/vul), 2nd+3rd 200/300 each, 4th+ 300/300 each
+ * - Redoubled undertricks: same but doubled throughout
  */
 export function calculateBridgeScore(
   level: number,
@@ -42,21 +53,20 @@ export function calculateBridgeScore(
     if (doubled === "doubled") contractScore *= 2;
     if (doubled === "redoubled") contractScore *= 4;
 
-    const isGame = undoubledTrickScore >= 100;
-    const isSmallSlam = level === 6;
-    const isGrandSlam = level === 7;
+    // Game is determined by the DOUBLED/REDOUBLED contract score
+    const isGame = contractScore >= 100;
 
-    let bonus = 0;
-    if (isGrandSlam) {
-      bonus = vul ? 1500 : 1000;
-    } else if (isSmallSlam) {
-      bonus = vul ? 750 : 500;
-    } else if (isGame) {
-      bonus = vul ? 500 : 300;
-    } else {
-      bonus = 50;
+    // Game or partscore bonus
+    let bonus = isGame ? (vul ? 500 : 300) : 50;
+
+    // Slam bonuses are ADDITIVE on top of game bonus
+    if (level === 7) {
+      bonus += vul ? 1500 : 1000;
+    } else if (level === 6) {
+      bonus += vul ? 750 : 500;
     }
 
+    // Insult bonus for doubles/redoubles
     if (doubled === "doubled") bonus += 50;
     if (doubled === "redoubled") bonus += 100;
 

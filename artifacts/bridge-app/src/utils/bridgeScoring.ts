@@ -36,21 +36,20 @@ export function calculateBridgeScore(
     if (doubled === "doubled") contractScore *= 2;
     if (doubled === "redoubled") contractScore *= 4;
 
-    const isGame = undoubledTrickScore >= 100;
-    const isSmallSlam = level === 6;
-    const isGrandSlam = level === 7;
+    // Game is determined by the DOUBLED/REDOUBLED contract score
+    const isGame = contractScore >= 100;
 
-    let bonus = 0;
-    if (isGrandSlam) {
-      bonus = vul ? 1500 : 1000;
-    } else if (isSmallSlam) {
-      bonus = vul ? 750 : 500;
-    } else if (isGame) {
-      bonus = vul ? 500 : 300;
-    } else {
-      bonus = 50;
+    // Game or partscore bonus
+    let bonus = isGame ? (vul ? 500 : 300) : 50;
+
+    // Slam bonuses are ADDITIVE on top of game bonus
+    if (level === 7) {
+      bonus += vul ? 1500 : 1000;
+    } else if (level === 6) {
+      bonus += vul ? 750 : 500;
     }
 
+    // Insult bonus for doubles/redoubles
     if (doubled === "doubled") bonus += 50;
     if (doubled === "redoubled") bonus += 100;
 
