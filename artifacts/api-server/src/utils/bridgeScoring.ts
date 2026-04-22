@@ -28,12 +28,17 @@ export function convertToImp(nsScore: number): number {
 }
 
 /**
- * Calculate table IMPs for NS vs EW at the same table.
- * In table IMP scoring, each board's nsScore is directly converted to IMPs.
- * NS gets +imps, EW gets -imps.
+ * Calculate table IMPs by comparing NS score vs EW score at the same table.
+ * IMPs are derived from the absolute score difference (WBF table).
+ * Returns positive if NS wins, negative if EW wins, 0 if tied.
+ *
+ * In duplicate bridge ewScore = -nsScore, so the difference equals 2 * |nsScore|.
+ * e.g. NS +420, EW -420 → diff = 840 → 13 IMPs for NS, -13 for EW.
  */
-export function calculateTableImps(nsScore: number): number {
-  return convertToImp(nsScore);
+export function calculateTableImps(nsScore: number, ewScore: number): number {
+  const diff = nsScore - ewScore;
+  const imp = convertToImp(Math.abs(diff));
+  return diff > 0 ? imp : diff < 0 ? -imp : 0;
 }
 
 

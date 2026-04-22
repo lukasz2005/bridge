@@ -18,7 +18,7 @@ import {
 } from "@workspace/api-client-react";
 import type { RoundPlan, ErrorResponse, BoardResult, StandingEntry } from "@workspace/api-client-react";
 import type { ErrorType } from "@workspace/api-client-react";
-import { contractLabel, nsScoreLabel, convertToImp, impLabel } from "@/utils/bridgeScoring";
+import { contractLabel, nsScoreLabel, convertToImp, calculateTableImps, impLabel } from "@/utils/bridgeScoring";
 import type { Suit, Doubled, Direction } from "@/utils/bridgeScoring";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -950,17 +950,18 @@ export default function TournamentDetail() {
                                 <span className={`font-mono font-bold text-sm ${r.nsScore >= 0 ? "text-blue-400" : "text-orange-400"}`}>
                                   {nsScoreLabel(r.nsScore)}
                                 </span>
-                                {tournament.scoringMode === "imp_table" && (
-                                  <span className={`font-mono text-xs font-bold px-1.5 py-0.5 rounded ${
-                                    convertToImp(r.nsScore) > 0
-                                      ? "bg-blue-500/15 text-blue-300"
-                                      : convertToImp(r.nsScore) < 0
-                                      ? "bg-orange-500/15 text-orange-300"
-                                      : "bg-secondary text-muted-foreground"
-                                  }`}>
-                                    {impLabel(convertToImp(r.nsScore))}
-                                  </span>
-                                )}
+                                {tournament.scoringMode === "imp_table" && (() => {
+                                  const imp = calculateTableImps(r.nsScore, -r.nsScore);
+                                  return (
+                                    <span className={`font-mono text-xs font-bold px-1.5 py-0.5 rounded ${
+                                      imp > 0 ? "bg-blue-500/15 text-blue-300"
+                                        : imp < 0 ? "bg-orange-500/15 text-orange-300"
+                                        : "bg-secondary text-muted-foreground"
+                                    }`}>
+                                      {impLabel(imp)}
+                                    </span>
+                                  );
+                                })()}
                               </div>
                             </div>
                           );

@@ -133,7 +133,8 @@ router.get("/tournaments/:id/standings", requireAuth, async (req, res) => {
     }
 
     for (const result of results) {
-      const imp = calculateTableImps(result.nsScore);
+      // ewScore is always the opposite of nsScore in duplicate bridge
+      const imp = calculateTableImps(result.nsScore, -result.nsScore);
       const key = `${result.roundNumber}-${result.tableNumber}`;
       const assignment = assignmentMap.get(key);
       if (!assignment) continue;
@@ -202,7 +203,8 @@ router.get("/tournaments/:id/standings", requireAuth, async (req, res) => {
   const pairImps = new Map<string, { totalImps: number; boardsPlayed: number }>();
 
   for (const result of results) {
-    const imp = calculateTableImps(result.nsScore);
+    // ewScore is always the opposite of nsScore in duplicate bridge
+    const imp = calculateTableImps(result.nsScore, -result.nsScore);
     const key = `${result.roundNumber}-${result.tableNumber}`;
     const assignment = assignmentMap.get(key);
 
