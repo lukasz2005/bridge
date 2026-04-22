@@ -34,6 +34,8 @@ import {
   calculateBridgeScore,
   contractLabel,
   nsScoreLabel,
+  convertToImp,
+  impLabel,
 } from "@/utils/bridgeScoring";
 import type { Suit, Doubled, Direction, Vulnerability } from "@/utils/bridgeScoring";
 
@@ -52,6 +54,7 @@ function DealResultEntry({
   tableNumber,
   existingResult,
   onSaved,
+  scoringMode,
 }: {
   deal: DealInfo;
   tournamentId: string;
@@ -59,6 +62,7 @@ function DealResultEntry({
   tableNumber: number;
   existingResult?: BoardResult;
   onSaved: () => void;
+  scoringMode?: string;
 }) {
   const [editing, setEditing] = useState(!existingResult);
   const [level, setLevel] = useState<number | null>(existingResult?.level ?? null);
@@ -138,6 +142,17 @@ function DealResultEntry({
           <span className={`text-xs font-bold ${existingResult.nsScore >= 0 ? "text-blue-400" : "text-orange-400"}`}>
             {scoreText}
           </span>
+          {scoringMode === "imp_table" && (
+            <span className={`text-xs font-mono font-bold px-1.5 py-0.5 rounded ${
+              convertToImp(existingResult.nsScore) > 0
+                ? "bg-blue-500/15 text-blue-300"
+                : convertToImp(existingResult.nsScore) < 0
+                ? "bg-orange-500/15 text-orange-300"
+                : "bg-secondary text-muted-foreground"
+            }`}>
+              {impLabel(convertToImp(existingResult.nsScore))}
+            </span>
+          )}
           <span className={`text-xs ${vulColors[deal.vulnerability] ?? "text-gray-400"}`}>
             {deal.vulnerabilityLabel}
           </span>
@@ -420,6 +435,7 @@ function RoundInfoPanel({
   myTableNumber,
   results,
   onResultSaved,
+  scoringMode,
 }: {
   tournamentId: string;
   currentRound: number;
@@ -427,6 +443,7 @@ function RoundInfoPanel({
   myTableNumber?: number | null;
   results: BoardResult[];
   onResultSaved: () => void;
+  scoringMode?: string;
 }) {
   const { data: roundsData } = useGetTournamentRounds(tournamentId);
   const round = roundsData?.rounds.find((r) => r.roundNumber === currentRound);
@@ -567,6 +584,7 @@ function RoundInfoPanel({
                           tableNumber={t.tableNumber}
                           existingResult={existingResult}
                           onSaved={onResultSaved}
+                          scoringMode={scoringMode}
                         />
                       );
                     })}
@@ -588,9 +606,19 @@ function RoundInfoPanel({
                           <span className="font-mono text-muted-foreground">#{d.absoluteBoardNumber}</span>
                           <span className="text-foreground font-medium">Rozdaje: <span className="text-primary font-bold">{d.dealer}</span></span>
                           {existingResult && (
-                            <span className={`font-mono font-bold ${existingResult.nsScore >= 0 ? "text-blue-400" : "text-orange-400"}`}>
-                              {nsScoreLabel(existingResult.nsScore)}
-                            </span>
+                            <>
+                              <span className={`font-mono font-bold ${existingResult.nsScore >= 0 ? "text-blue-400" : "text-orange-400"}`}>
+                                {nsScoreLabel(existingResult.nsScore)}
+                              </span>
+                              {scoringMode === "imp_table" && (
+                                <span className={`font-mono font-bold ${
+                                  convertToImp(existingResult.nsScore) > 0 ? "text-blue-300" :
+                                  convertToImp(existingResult.nsScore) < 0 ? "text-orange-300" : "text-muted-foreground"
+                                }`}>
+                                  {impLabel(convertToImp(existingResult.nsScore))}
+                                </span>
+                              )}
+                            </>
                           )}
                         </div>
                       );
@@ -810,6 +838,7 @@ function TournamentView({ code }: { code: string }) {
           myTableNumber={myTableNumber}
           results={allResults}
           onResultSaved={handleResultSaved}
+          scoringMode={tournament.scoringMode}
         />
       )}
 

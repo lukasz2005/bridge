@@ -4,6 +4,7 @@ import authRouter from "./auth.js";
 import playersRouter from "./players.js";
 import tournamentsRouter from "./tournaments.js";
 import resultsRouter from "./results.js";
+import standingsRouter from "./standings.js";
 
 const router: IRouter = Router();
 
@@ -12,5 +13,6 @@ router.use(authRouter);
 router.use(playersRouter);
 router.use(tournamentsRouter);
 router.use(resultsRouter);
+router.use(standingsRouter);
 
 export default router;

@@ -1,4 +1,35 @@
 export type Suit = "C" | "D" | "H" | "S" | "NT";
+
+/**
+ * Standard WBF IMP conversion table (Law 78).
+ * Converts an NS score to IMPs from NS perspective.
+ * Note: 23 IMPs does not exist in the official table (jumps 22 → 24).
+ */
+const IMP_TABLE: ReadonlyArray<[number, number]> = [
+  [0, 0], [20, 1], [50, 2], [90, 3], [130, 4], [170, 5],
+  [220, 6], [270, 7], [320, 8], [370, 9], [430, 10],
+  [500, 11], [600, 12], [750, 13], [900, 14], [1100, 15],
+  [1300, 16], [1500, 17], [1750, 18], [2000, 19], [2250, 20],
+  [2500, 21], [3000, 22], [3500, 24],
+];
+
+export function convertToImp(nsScore: number): number {
+  const diff = Math.abs(nsScore);
+  let imps = 0;
+  for (const [threshold, value] of IMP_TABLE) {
+    if (diff >= threshold) imps = value;
+    else break;
+  }
+  return nsScore > 0 ? imps : nsScore < 0 ? -imps : 0;
+}
+
+export function impLabel(imp: number): string {
+  if (imp > 0) return `+${imp} IMP`;
+  if (imp < 0) return `${imp} IMP`;
+  return "0 IMP";
+}
+
+
 export type Doubled = "none" | "doubled" | "redoubled";
 export type Direction = "N" | "S" | "E" | "W";
 export type Vulnerability = "none" | "ns" | "ew" | "both";

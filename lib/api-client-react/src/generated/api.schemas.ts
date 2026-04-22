@@ -231,3 +231,21 @@ export interface TournamentResultsResponse {
     total: number;
   };
 }
+
+export interface StandingEntry {
+  rank: number;
+  pairId: string;
+  side: "NS" | "EW" | "individual";
+  homeTable?: number;
+  playerId?: string;
+  players: Array<{ fullName: string; nickname?: string | null }>;
+  totalImps: number;
+  boardsPlayed: number;
+}
+
+export interface TournamentStandingsResponse {
+  tournamentId: string;
+  format: string;
+  isFinished: boolean;
+  standings: StandingEntry[];
+}

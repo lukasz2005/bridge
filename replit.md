@@ -113,6 +113,20 @@ Features implemented (Stage 1, 2 & 3):
 - Round plan view with deal info: dealer (N/E/S/W) and vulnerability (standard cycle 1-16)
 - Table view for players: shows current round assignments and deal info; supports N/S/E/W display for individual format
 - Player self-join flow: players join by code, get auto-assigned to player profile, see their table/seat
+- **Score entry** (Task #2): Players enter contract/result per board; organizer and own-table-only restrictions; correct bridge scoring (game bonus, slam bonus, doubled, redoubled, vulnerable/non-vulnerable); unique constraint per board; validation of undertricks
+- **IMP scoring + Live Rankings** (Task #3):
+  - `convertToImp(nsScore)` using official WBF IMP table (note: 23 IMPs skipped in WBF standard)
+  - `GET /tournaments/:id/standings` endpoint aggregates IMP totals per pair (pairs format) or per player (individual format), using round table assignments to track EW home table across rounds
+  - "Ranking" tab in tournament detail (visible when active/finished + scoringMode="imp_table"): shows ranked standings table with medal icons for top 3, auto-refreshes every 15s when active, shows "Wyniki finalne" badge when finished
+  - IMP values displayed alongside NS scores in the Results tab (organizer view) and in the Table view deal entries (blue for positive, orange for negative)
+  - `GET /tournaments/:id/standings` auth: organizer or any tournament participant
+
+### API Routes (api-server)
+
+- `GET /tournaments/:id/standings` — IMP standings for pairs or individual format; requires auth (organizer or participant)
+- `POST /tournaments/:id/results` — Submit board result (own table or organizer)
+- `GET /tournaments/:id/results` — Get all results (with optional ?roundNumber&tableNumber filters)
+- `DELETE /tournaments/:id/results/:resultId` — Delete a result (organizer only)
 
 ### `scripts` (`@workspace/scripts`)
 

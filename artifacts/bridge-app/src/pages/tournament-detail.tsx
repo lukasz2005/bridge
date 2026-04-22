@@ -12,12 +12,13 @@ import {
   useUpdateTournamentRound,
   useGetTournamentRounds,
   useGetTournamentResults,
+  useGetTournamentStandings,
   getGetTournamentQueryKey,
   getGetTournamentRoundsQueryKey,
 } from "@workspace/api-client-react";
-import type { RoundPlan, ErrorResponse, BoardResult } from "@workspace/api-client-react";
+import type { RoundPlan, ErrorResponse, BoardResult, StandingEntry } from "@workspace/api-client-react";
 import type { ErrorType } from "@workspace/api-client-react";
-import { contractLabel, nsScoreLabel } from "@/utils/bridgeScoring";
+import { contractLabel, nsScoreLabel, convertToImp, impLabel } from "@/utils/bridgeScoring";
 import type { Suit, Doubled, Direction } from "@/utils/bridgeScoring";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -37,6 +38,8 @@ import {
   CalendarDays,
   ClipboardList,
   CheckCircle2,
+  BarChart3,
+  Medal,
 } from "lucide-react";
 import { Link } from "wouter";
 import { useForm } from "react-hook-form";
@@ -294,9 +297,16 @@ export default function TournamentDetail() {
     query: { enabled: !!id && tournament?.status !== "draft" },
   });
 
+  const { data: standingsData } = useGetTournamentStandings(id, {
+    query: {
+      enabled: !!id && tournament?.status !== "draft" && tournament?.scoringMode === "imp_table",
+      refetchInterval: tournament?.status === "active" ? 15_000 : false,
+    },
+  });
+
   const [isAddPlayerOpen, setIsAddPlayerOpen] = useState(false);
   const [localTableNames, setLocalTableNames] = useState<Record<string, string>>({});
-  const [activeTab, setActiveTab] = useState<"tables" | "rounds" | "results">("tables");
+  const [activeTab, setActiveTab] = useState<"tables" | "rounds" | "results" | "standings">("tables");
   const [viewingRound, setViewingRound] = useState<number>(1);
 
   useEffect(() => {
@@ -627,6 +637,19 @@ export default function TournamentDetail() {
             )}
           </button>
         )}
+        {(isActive || isFinished) && tournament.scoringMode === "imp_table" && (
+          <button
+            onClick={() => setActiveTab("standings")}
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+              activeTab === "standings"
+                ? "bg-primary text-white shadow-lg shadow-primary/20"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <BarChart3 className="h-4 w-4 mr-2 inline-block" />
+            Ranking
+          </button>
+        )}
       </div>
 
       {/* Stoły Tab */}
@@ -923,15 +946,137 @@ export default function TournamentDetail() {
                                 <span className="font-mono font-bold text-primary">{label}</span>
                                 <span className="text-xs text-muted-foreground">{resultText}</span>
                               </div>
-                              <span className={`font-mono font-bold text-sm shrink-0 ${r.nsScore >= 0 ? "text-blue-400" : "text-orange-400"}`}>
-                                {nsScoreLabel(r.nsScore)}
-                              </span>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className={`font-mono font-bold text-sm ${r.nsScore >= 0 ? "text-blue-400" : "text-orange-400"}`}>
+                                  {nsScoreLabel(r.nsScore)}
+                                </span>
+                                {tournament.scoringMode === "imp_table" && (
+                                  <span className={`font-mono text-xs font-bold px-1.5 py-0.5 rounded ${
+                                    convertToImp(r.nsScore) > 0
+                                      ? "bg-blue-500/15 text-blue-300"
+                                      : convertToImp(r.nsScore) < 0
+                                      ? "bg-orange-500/15 text-orange-300"
+                                      : "bg-secondary text-muted-foreground"
+                                  }`}>
+                                    {impLabel(convertToImp(r.nsScore))}
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           );
                         })}
                     </div>
                   </div>
                 ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Ranking Tab */}
+      {activeTab === "standings" && (
+        <div className="space-y-6">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <h2 className="text-2xl font-display font-bold">Ranking</h2>
+              {isFinished && (
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/25">
+                  <Trophy className="h-3.5 w-3.5" />
+                  Wyniki finalne
+                </span>
+              )}
+              {isActive && (
+                <span className="text-xs text-muted-foreground">Odświeżanie co 15 sek.</span>
+              )}
+            </div>
+          </div>
+
+          {!standingsData || standingsData.standings.length === 0 ? (
+            <div className="glass-panel rounded-2xl p-12 text-center border border-white/10">
+              <BarChart3 className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-40" />
+              <h3 className="text-lg font-bold text-foreground mb-2">Brak danych rankingowych</h3>
+              <p className="text-muted-foreground text-sm">
+                Ranking pojawi się po wpisaniu pierwszych wyników.
+              </p>
+            </div>
+          ) : (
+            <div className="glass-panel rounded-2xl border border-white/10 overflow-hidden">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-white/10 bg-secondary/40">
+                    <th className="px-5 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider w-12">#</th>
+                    {standingsData.format !== "individual" && (
+                      <th className="px-3 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider w-20">Stolik</th>
+                    )}
+                    {standingsData.format !== "individual" && (
+                      <th className="px-3 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider w-16">Strona</th>
+                    )}
+                    <th className="px-3 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Gracze</th>
+                    <th className="px-3 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">IMP</th>
+                    <th className="px-3 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider pr-5">Rozdania</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {standingsData.standings.map((entry: StandingEntry, idx) => {
+                    const isTopThree = entry.rank <= 3;
+                    const medalColors = ["text-amber-400", "text-slate-300", "text-amber-600"];
+                    return (
+                      <tr
+                        key={entry.pairId}
+                        className={`hover:bg-white/[0.02] transition-colors ${idx === 0 ? "bg-amber-500/5" : ""}`}
+                      >
+                        <td className="px-5 py-3.5">
+                          {isTopThree ? (
+                            <Medal className={`h-4 w-4 ${medalColors[entry.rank - 1]}`} />
+                          ) : (
+                            <span className="font-mono text-muted-foreground text-xs">{entry.rank}</span>
+                          )}
+                        </td>
+                        {standingsData.format !== "individual" && (
+                          <td className="px-3 py-3.5">
+                            <span className="text-xs text-muted-foreground font-mono">St. {entry.homeTable}</span>
+                          </td>
+                        )}
+                        {standingsData.format !== "individual" && (
+                          <td className="px-3 py-3.5">
+                            <span className={`text-xs font-bold px-1.5 py-0.5 rounded ${
+                              entry.side === "NS"
+                                ? "bg-blue-500/15 text-blue-300"
+                                : "bg-orange-500/15 text-orange-300"
+                            }`}>
+                              {entry.side}
+                            </span>
+                          </td>
+                        )}
+                        <td className="px-3 py-3.5">
+                          <div className="flex flex-col gap-0.5">
+                            {entry.players.map((p, pi) => (
+                              <span key={pi} className="text-foreground font-medium">
+                                {p.fullName}
+                                {p.nickname && <span className="text-muted-foreground font-normal"> ({p.nickname})</span>}
+                              </span>
+                            ))}
+                            {entry.players.length === 0 && (
+                              <span className="text-muted-foreground text-xs italic">Brak przypisanych graczy</span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3.5 text-right">
+                          <span className={`font-mono font-bold text-base ${
+                            entry.totalImps > 0 ? "text-green-400" :
+                            entry.totalImps < 0 ? "text-red-400" : "text-muted-foreground"
+                          }`}>
+                            {entry.totalImps > 0 ? `+${entry.totalImps}` : entry.totalImps}
+                          </span>
+                        </td>
+                        <td className="px-3 py-3.5 text-right pr-5">
+                          <span className="text-xs text-muted-foreground font-mono">{entry.boardsPlayed}</span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
