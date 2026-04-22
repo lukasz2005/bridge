@@ -18,7 +18,7 @@ import {
 } from "@workspace/api-client-react";
 import type { RoundPlan, ErrorResponse, BoardResult, StandingEntry } from "@workspace/api-client-react";
 import type { ErrorType } from "@workspace/api-client-react";
-import { contractLabel, nsScoreLabel, convertToImp, calculateTableImps, impLabel } from "@/utils/bridgeScoring";
+import { contractLabel, nsScoreLabel, calculateTableImps, impLabel } from "@/utils/bridgeScoring";
 import type { Suit, Doubled, Direction } from "@/utils/bridgeScoring";
 import { useQueryClient } from "@tanstack/react-query";
 import {

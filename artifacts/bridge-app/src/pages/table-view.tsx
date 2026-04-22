@@ -39,7 +39,6 @@ import {
   calculateBridgeScore,
   contractLabel,
   nsScoreLabel,
-  convertToImp,
   calculateTableImps,
   impLabel,
 } from "@/utils/bridgeScoring";

@@ -45,6 +45,11 @@ router.get("/tournaments/:id/standings", requireAuth, async (req, res) => {
     return;
   }
 
+  if (tournament.scoringMode !== "imp_table") {
+    res.status(422).json({ error: "Ranking IMP jest dostępny tylko dla turniejów z punktacją IMP stołowych" });
+    return;
+  }
+
   // Check access: organizer or participant (player in the tournament)
   const userId = req.user!.id;
   if (tournament.organizerId !== userId) {
