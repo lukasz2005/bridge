@@ -10,6 +10,7 @@ import {
   useSubmitTournamentResult,
   getJoinTournamentQueryKey,
   getTournamentResultsQueryKey,
+  getTournamentStandingsQueryKey,
 } from "@workspace/api-client-react";
 import type { DealInfo, BoardResult, StandingEntry } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -668,6 +669,7 @@ function TournamentView({ code }: { code: string }) {
   const handleResultSaved = () => {
     if (tournament?.id) {
       queryClient.invalidateQueries({ queryKey: getTournamentResultsQueryKey(tournament.id) });
+      queryClient.invalidateQueries({ queryKey: getTournamentStandingsQueryKey(tournament.id) });
     }
   };
 

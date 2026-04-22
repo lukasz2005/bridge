@@ -72,17 +72,6 @@ router.get("/tournaments/:id/standings", requireAuth, async (req, res) => {
     .from(boardResultsTable)
     .where(eq(boardResultsTable.tournamentId, id));
 
-  if (results.length === 0) {
-    const response: TournamentStandingsResponse = {
-      tournamentId: id,
-      format: tournament.format,
-      isFinished: tournament.status === "finished",
-      standings: [],
-    };
-    res.json(response);
-    return;
-  }
-
   // Fetch tournament players with their home table assignments and player info
   const tournamentPlayerRows = await db
     .select({
@@ -201,6 +190,12 @@ router.get("/tournaments/:id/standings", requireAuth, async (req, res) => {
 
   // Pairs format: group by (homeTable, side)
   const pairImps = new Map<string, { totalImps: number; boardsPlayed: number }>();
+
+  // Pre-initialize all pairs at 0 so they appear in standings even before playing
+  for (let t = 1; t <= tournament.tableCount; t++) {
+    pairImps.set(`ns-${t}`, { totalImps: 0, boardsPlayed: 0 });
+    pairImps.set(`ew-${t}`, { totalImps: 0, boardsPlayed: 0 });
+  }
 
   for (const result of results) {
     // ewScore is always the opposite of nsScore in duplicate bridge
