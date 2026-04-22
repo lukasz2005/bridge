@@ -6,11 +6,12 @@ import {
   useLogout,
   useSelfJoinTournament,
   useGetTournamentResults,
+  useGetTournamentStandings,
   useSubmitTournamentResult,
   getJoinTournamentQueryKey,
   getTournamentResultsQueryKey,
 } from "@workspace/api-client-react";
-import type { DealInfo, BoardResult } from "@workspace/api-client-react";
+import type { DealInfo, BoardResult, StandingEntry } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Users,
@@ -26,6 +27,9 @@ import {
   Pencil,
   ChevronDown,
   ChevronUp,
+  BarChart3,
+  Trophy,
+  Medal,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -642,6 +646,13 @@ function TournamentView({ code }: { code: string }) {
     query: { enabled: !!tournament?.id && tournament.status !== "draft" },
   });
 
+  const { data: standingsData } = useGetTournamentStandings(tournament?.id ?? "", {
+    query: {
+      enabled: !!tournament?.id && tournament.status !== "draft" && tournament.scoringMode === "imp_table",
+      refetchInterval: tournament?.status === "active" ? 15_000 : false,
+    },
+  });
+
   const handleSelfJoin = () => {
     selfJoinMutation.mutate({ code }, {
       onSuccess: () => {
@@ -894,6 +905,109 @@ function TournamentView({ code }: { code: string }) {
                 );
               })}
           </div>
+        </div>
+      )}
+
+      {/* Ranking section for IMP tournaments */}
+      {tournament.scoringMode === "imp_table" && tournament.status !== "draft" && (
+        <div className="mt-10">
+          <div className="flex items-center gap-3 mb-5">
+            <BarChart3 className="h-5 w-5 text-muted-foreground" />
+            <h2 className="text-xl font-bold text-foreground">Ranking</h2>
+            {tournament.status === "finished" && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/25">
+                <Trophy className="h-3.5 w-3.5" />
+                Wyniki finalne
+              </span>
+            )}
+            {tournament.status === "active" && (
+              <span className="text-xs text-muted-foreground">Odświeżanie co 15 sek.</span>
+            )}
+          </div>
+
+          {!standingsData || standingsData.standings.length === 0 ? (
+            <div className="glass-panel rounded-2xl p-10 text-center border border-white/10">
+              <BarChart3 className="h-10 w-10 text-muted-foreground mx-auto mb-3 opacity-40" />
+              <p className="text-muted-foreground text-sm">Ranking pojawi się po wpisaniu pierwszych wyników.</p>
+            </div>
+          ) : (
+            <div className="glass-panel rounded-2xl border border-white/10 overflow-hidden">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-white/10 bg-secondary/40">
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider w-10">#</th>
+                    {standingsData.format !== "individual" && (
+                      <th className="px-3 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider w-16">St.</th>
+                    )}
+                    {standingsData.format !== "individual" && (
+                      <th className="px-3 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider w-14">Str.</th>
+                    )}
+                    <th className="px-3 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Gracze</th>
+                    <th className="px-3 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider pr-4">IMP</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {standingsData.standings.map((entry: StandingEntry, idx) => {
+                    const myTp = myPlayerId ? tournament.players.find((tp) => tp.playerId === myPlayerId) : null;
+                    const isMe = myPlayerId
+                      ? entry.side === "individual"
+                        ? entry.playerId === myPlayerId
+                        : myTp != null &&
+                          entry.pairId ===
+                            `${myTp.side === "NS" ? "ns" : "ew"}-${myTp.tableNumber}`
+                      : false;
+                    const medalColors = ["text-amber-400", "text-slate-300", "text-amber-600"];
+                    return (
+                      <tr
+                        key={entry.pairId}
+                        className={`transition-colors ${isMe ? "bg-primary/5" : idx === 0 ? "bg-amber-500/5" : "hover:bg-white/[0.02]"}`}
+                      >
+                        <td className="px-4 py-3">
+                          {entry.rank <= 3 ? (
+                            <Medal className={`h-4 w-4 ${medalColors[entry.rank - 1]}`} />
+                          ) : (
+                            <span className="font-mono text-muted-foreground text-xs">{entry.rank}</span>
+                          )}
+                        </td>
+                        {standingsData.format !== "individual" && (
+                          <td className="px-3 py-3">
+                            <span className="text-xs text-muted-foreground font-mono">{entry.homeTable}</span>
+                          </td>
+                        )}
+                        {standingsData.format !== "individual" && (
+                          <td className="px-3 py-3">
+                            <span className={`text-xs font-bold px-1.5 py-0.5 rounded ${
+                              entry.side === "NS" ? "bg-blue-500/15 text-blue-300" : "bg-orange-500/15 text-orange-300"
+                            }`}>
+                              {entry.side}
+                            </span>
+                          </td>
+                        )}
+                        <td className="px-3 py-3">
+                          <div className="flex flex-col gap-0.5">
+                            {entry.players.map((p, pi) => (
+                              <span key={pi} className={`font-medium ${isMe ? "text-primary" : "text-foreground"}`}>
+                                {p.fullName}
+                                {p.nickname && <span className="text-muted-foreground font-normal text-xs"> ({p.nickname})</span>}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3 text-right pr-4">
+                          <span className={`font-mono font-bold ${
+                            entry.totalImps > 0 ? "text-green-400" :
+                            entry.totalImps < 0 ? "text-red-400" : "text-muted-foreground"
+                          }`}>
+                            {entry.totalImps > 0 ? `+${entry.totalImps}` : entry.totalImps}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
     </div>

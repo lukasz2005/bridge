@@ -10,7 +10,7 @@ import {
 } from "@workspace/db";
 import { eq, and, inArray } from "drizzle-orm";
 import { requireAuth } from "../middlewares/authMiddleware.js";
-import { convertToImp } from "../utils/bridgeScoring.js";
+import { calculateTableImps } from "../utils/bridgeScoring.js";
 
 const router: IRouter = Router();
 
@@ -133,7 +133,7 @@ router.get("/tournaments/:id/standings", requireAuth, async (req, res) => {
     }
 
     for (const result of results) {
-      const imp = convertToImp(result.nsScore);
+      const imp = calculateTableImps(result.nsScore);
       const key = `${result.roundNumber}-${result.tableNumber}`;
       const assignment = assignmentMap.get(key);
       if (!assignment) continue;
@@ -202,7 +202,7 @@ router.get("/tournaments/:id/standings", requireAuth, async (req, res) => {
   const pairImps = new Map<string, { totalImps: number; boardsPlayed: number }>();
 
   for (const result of results) {
-    const imp = convertToImp(result.nsScore);
+    const imp = calculateTableImps(result.nsScore);
     const key = `${result.roundNumber}-${result.tableNumber}`;
     const assignment = assignmentMap.get(key);
 
