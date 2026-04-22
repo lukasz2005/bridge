@@ -72,7 +72,24 @@ export const createTournamentSchema = z.object({
   vulnerabilityMode: z.enum(["standard", "all_none", "manual"]).optional().default("standard"),
 });
 
+export const boardResultsTable = pgTable("board_results", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tournamentId: varchar("tournament_id").notNull(),
+  roundNumber: integer("round_number").notNull(),
+  tableNumber: integer("table_number").notNull(),
+  absoluteBoardNumber: integer("absolute_board_number").notNull(),
+  level: integer("level").notNull(),
+  suit: varchar("suit", { enum: ["C", "D", "H", "S", "NT"] }).notNull(),
+  doubled: varchar("doubled", { enum: ["none", "doubled", "redoubled"] }).notNull().default("none"),
+  declarer: varchar("declarer", { enum: ["N", "S", "E", "W"] }).notNull(),
+  result: integer("result").notNull(),
+  nsScore: integer("ns_score").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+});
+
 export type Tournament = typeof tournamentsTable.$inferSelect;
 export type TournamentPlayer = typeof tournamentPlayersTable.$inferSelect;
 export type TournamentRound = typeof tournamentRoundsTable.$inferSelect;
 export type RoundTableAssignment = typeof roundTableAssignmentsTable.$inferSelect;
+export type BoardResult = typeof boardResultsTable.$inferSelect;

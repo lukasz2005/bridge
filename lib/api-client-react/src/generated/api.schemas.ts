@@ -195,3 +195,39 @@ export interface TournamentRoundsResponse {
   vulnerabilityMode: string;
   rounds: RoundPlan[];
 }
+
+export interface SubmitResultRequest {
+  roundNumber: number;
+  tableNumber: number;
+  absoluteBoardNumber: number;
+  level: number;
+  suit: "C" | "D" | "H" | "S" | "NT";
+  doubled: "none" | "doubled" | "redoubled";
+  declarer: "N" | "S" | "E" | "W";
+  result: number;
+}
+
+export interface BoardResult {
+  id: string;
+  tournamentId: string;
+  roundNumber: number;
+  tableNumber: number;
+  absoluteBoardNumber: number;
+  level: number;
+  suit: "C" | "D" | "H" | "S" | "NT";
+  doubled: "none" | "doubled" | "redoubled";
+  declarer: "N" | "S" | "E" | "W";
+  result: number;
+  nsScore: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TournamentResultsResponse {
+  tournamentId: string;
+  results: BoardResult[];
+  progress: {
+    entered: number;
+    total: number;
+  };
+}

@@ -1,13 +1,350 @@
 import { useState } from "react";
 import { useRoute, useLocation, Link } from "wouter";
-import { useJoinTournament, useGetTournamentRounds, useLogout, useSelfJoinTournament, getJoinTournamentQueryKey } from "@workspace/api-client-react";
+import {
+  useJoinTournament,
+  useGetTournamentRounds,
+  useLogout,
+  useSelfJoinTournament,
+  useGetTournamentResults,
+  useSubmitTournamentResult,
+  getJoinTournamentQueryKey,
+  getTournamentResultsQueryKey,
+} from "@workspace/api-client-react";
+import type { DealInfo, BoardResult } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Users, Hash, RefreshCw, ArrowLeft, LogOut, CalendarDays, UserCheck, UserPlus, MapPin } from "lucide-react";
+import {
+  Users,
+  Hash,
+  RefreshCw,
+  ArrowLeft,
+  LogOut,
+  CalendarDays,
+  UserCheck,
+  UserPlus,
+  MapPin,
+  CheckCircle2,
+  Pencil,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/use-auth";
+import {
+  calculateBridgeScore,
+  contractLabel,
+  nsScoreLabel,
+} from "@/utils/bridgeScoring";
+import type { Suit, Doubled, Direction, Vulnerability } from "@/utils/bridgeScoring";
 
+const SUIT_OPTIONS: { value: Suit; label: string; color: string }[] = [
+  { value: "C", label: "♣", color: "text-green-400 border-green-500/40 bg-green-500/10 hover:bg-green-500/20" },
+  { value: "D", label: "♦", color: "text-orange-400 border-orange-500/40 bg-orange-500/10 hover:bg-orange-500/20" },
+  { value: "H", label: "♥", color: "text-red-400 border-red-500/40 bg-red-500/10 hover:bg-red-500/20" },
+  { value: "S", label: "♠", color: "text-blue-400 border-blue-500/40 bg-blue-500/10 hover:bg-blue-500/20" },
+  { value: "NT", label: "BA", color: "text-purple-400 border-purple-500/40 bg-purple-500/10 hover:bg-purple-500/20" },
+];
 
+function DealResultEntry({
+  deal,
+  tournamentId,
+  roundNumber,
+  tableNumber,
+  existingResult,
+  onSaved,
+}: {
+  deal: DealInfo;
+  tournamentId: string;
+  roundNumber: number;
+  tableNumber: number;
+  existingResult?: BoardResult;
+  onSaved: () => void;
+}) {
+  const [editing, setEditing] = useState(!existingResult);
+  const [level, setLevel] = useState<number | null>(existingResult?.level ?? null);
+  const [suit, setSuit] = useState<Suit | null>((existingResult?.suit as Suit) ?? null);
+  const [doubled, setDoubled] = useState<Doubled>((existingResult?.doubled as Doubled) ?? "none");
+  const [declarer, setDeclarer] = useState<Direction | null>((existingResult?.declarer as Direction) ?? null);
+  const [made, setMade] = useState<boolean>(existingResult ? existingResult.result >= 0 : true);
+  const [trickCount, setTrickCount] = useState<number>(
+    existingResult ? Math.abs(existingResult.result) : 0,
+  );
+
+  const submitMutation = useSubmitTournamentResult();
+
+  const vulnerability = deal.vulnerability as Vulnerability;
+  const result = made ? trickCount : -trickCount;
+  const maxOvertricks = level ? 7 - level : 6;
+  const maxUndertricks = level ? level + 6 : 13;
+
+  const canPreview = level !== null && suit !== null && declarer !== null;
+  const previewScore = canPreview
+    ? calculateBridgeScore(level!, suit!, doubled, declarer!, result, vulnerability)
+    : null;
+
+  const handleSubmit = () => {
+    if (!level || !suit || !declarer) return;
+    submitMutation.mutate(
+      {
+        id: tournamentId,
+        data: {
+          roundNumber,
+          tableNumber,
+          absoluteBoardNumber: deal.absoluteBoardNumber,
+          level,
+          suit,
+          doubled,
+          declarer,
+          result,
+        },
+      },
+      {
+        onSuccess: () => {
+          setEditing(false);
+          onSaved();
+        },
+      },
+    );
+  };
+
+  const vulColors: Record<string, string> = {
+    none: "text-gray-400",
+    ns: "text-red-400",
+    ew: "text-red-400",
+    both: "text-red-400",
+  };
+
+  if (!editing && existingResult) {
+    const label = contractLabel(
+      existingResult.level,
+      existingResult.suit as Suit,
+      existingResult.doubled as Doubled,
+      existingResult.declarer as Direction,
+    );
+    const resultText = existingResult.result >= 0
+      ? existingResult.result === 0 ? "dokładnie" : `+${existingResult.result} nad.`
+      : `${existingResult.result} dół`;
+    const scoreText = nsScoreLabel(existingResult.nsScore);
+
+    return (
+      <div className="bg-secondary/40 rounded-xl border border-white/10 px-4 py-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-1.5">
+            <CheckCircle2 className="h-4 w-4 text-green-400 shrink-0" />
+            <span className="font-mono text-sm font-bold text-foreground">#{deal.absoluteBoardNumber}</span>
+          </div>
+          <span className="font-mono font-bold text-primary text-sm">{label}</span>
+          <span className="text-xs text-muted-foreground">{resultText}</span>
+          <span className={`text-xs font-bold ${existingResult.nsScore >= 0 ? "text-blue-400" : "text-orange-400"}`}>
+            {scoreText}
+          </span>
+          <span className={`text-xs ${vulColors[deal.vulnerability] ?? "text-gray-400"}`}>
+            {deal.vulnerabilityLabel}
+          </span>
+        </div>
+        <button
+          onClick={() => setEditing(true)}
+          className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded shrink-0"
+          title="Popraw wynik"
+        >
+          <Pencil className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-secondary/30 rounded-xl border border-primary/20 p-4 space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className="font-mono font-bold text-primary text-sm">#{deal.absoluteBoardNumber}</span>
+          <span className="text-xs text-muted-foreground">Rozdaje: <span className="font-bold text-foreground">{deal.dealer}</span></span>
+          <span className={`text-xs ${vulColors[deal.vulnerability] ?? "text-gray-400"}`}>{deal.vulnerabilityLabel}</span>
+        </div>
+        {existingResult && (
+          <button onClick={() => setEditing(false)} className="text-muted-foreground hover:text-foreground p-1">
+            <ChevronUp className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
+      <div className="space-y-3">
+        <div>
+          <div className="text-xs text-muted-foreground mb-1.5 font-medium uppercase tracking-wider">Poziom</div>
+          <div className="flex gap-1.5">
+            {[1, 2, 3, 4, 5, 6, 7].map((l) => (
+              <button
+                key={l}
+                onClick={() => {
+                  setLevel(l);
+                  if (made && trickCount > 7 - l) setTrickCount(7 - l);
+                  if (!made && trickCount > l + 6) setTrickCount(l + 6);
+                }}
+                className={`h-9 w-9 rounded-lg text-sm font-bold border transition-all ${
+                  level === l
+                    ? "bg-primary text-white border-primary shadow-lg shadow-primary/20"
+                    : "bg-secondary/50 text-muted-foreground border-white/10 hover:border-white/30 hover:text-foreground"
+                }`}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <div className="text-xs text-muted-foreground mb-1.5 font-medium uppercase tracking-wider">Kolor</div>
+          <div className="flex gap-1.5">
+            {SUIT_OPTIONS.map((s) => (
+              <button
+                key={s.value}
+                onClick={() => setSuit(s.value)}
+                className={`h-9 px-3 rounded-lg text-sm font-bold border transition-all ${
+                  suit === s.value
+                    ? s.color + " ring-1 ring-current shadow-md"
+                    : "bg-secondary/50 text-muted-foreground border-white/10 hover:border-white/30"
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <div className="text-xs text-muted-foreground mb-1.5 font-medium uppercase tracking-wider">Kontra</div>
+          <div className="flex gap-1.5">
+            {(["none", "doubled", "redoubled"] as Doubled[]).map((d) => (
+              <button
+                key={d}
+                onClick={() => setDoubled(d)}
+                className={`h-9 px-4 rounded-lg text-sm font-bold border transition-all ${
+                  doubled === d
+                    ? "bg-primary text-white border-primary"
+                    : "bg-secondary/50 text-muted-foreground border-white/10 hover:border-white/30"
+                }`}
+              >
+                {d === "none" ? "—" : d === "doubled" ? "X" : "XX"}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <div className="text-xs text-muted-foreground mb-1.5 font-medium uppercase tracking-wider">Deklarant</div>
+          <div className="flex gap-1.5">
+            {(["N", "E", "S", "W"] as Direction[]).map((dir) => (
+              <button
+                key={dir}
+                onClick={() => setDeclarer(dir)}
+                className={`h-9 w-9 rounded-lg text-sm font-bold border transition-all ${
+                  declarer === dir
+                    ? "bg-primary text-white border-primary"
+                    : "bg-secondary/50 text-muted-foreground border-white/10 hover:border-white/30"
+                }`}
+              >
+                {dir}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <div className="text-xs text-muted-foreground mb-1.5 font-medium uppercase tracking-wider">Wynik</div>
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex gap-1.5">
+              <button
+                onClick={() => { setMade(true); setTrickCount(0); }}
+                className={`h-9 px-4 rounded-lg text-sm font-bold border transition-all ${
+                  made
+                    ? "bg-green-500/30 text-green-300 border-green-500/50"
+                    : "bg-secondary/50 text-muted-foreground border-white/10 hover:border-white/30"
+                }`}
+              >
+                Zaliczone ↑
+              </button>
+              <button
+                onClick={() => { setMade(false); setTrickCount(1); }}
+                className={`h-9 px-4 rounded-lg text-sm font-bold border transition-all ${
+                  !made
+                    ? "bg-red-500/30 text-red-300 border-red-500/50"
+                    : "bg-secondary/50 text-muted-foreground border-white/10 hover:border-white/30"
+                }`}
+              >
+                Padł ↓
+              </button>
+            </div>
+
+            {made ? (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">Nadróbki:</span>
+                <button
+                  onClick={() => setTrickCount(Math.max(0, trickCount - 1))}
+                  className="h-7 w-7 rounded-lg bg-secondary/50 border border-white/10 text-foreground font-bold text-sm hover:bg-secondary transition-colors"
+                  disabled={trickCount <= 0}
+                >
+                  −
+                </button>
+                <span className="w-5 text-center font-mono font-bold text-foreground">{trickCount}</span>
+                <button
+                  onClick={() => setTrickCount(Math.min(maxOvertricks, trickCount + 1))}
+                  className="h-7 w-7 rounded-lg bg-secondary/50 border border-white/10 text-foreground font-bold text-sm hover:bg-secondary transition-colors"
+                  disabled={level !== null && trickCount >= maxOvertricks}
+                >
+                  +
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">Dołów:</span>
+                <button
+                  onClick={() => setTrickCount(Math.max(1, trickCount - 1))}
+                  className="h-7 w-7 rounded-lg bg-secondary/50 border border-white/10 text-foreground font-bold text-sm hover:bg-secondary transition-colors"
+                  disabled={trickCount <= 1}
+                >
+                  −
+                </button>
+                <span className="w-5 text-center font-mono font-bold text-foreground">{trickCount}</span>
+                <button
+                  onClick={() => setTrickCount(Math.min(maxUndertricks, trickCount + 1))}
+                  className="h-7 w-7 rounded-lg bg-secondary/50 border border-white/10 text-foreground font-bold text-sm hover:bg-secondary transition-colors"
+                  disabled={level !== null && trickCount >= maxUndertricks}
+                >
+                  +
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {canPreview && (
+        <div className="flex items-center justify-between pt-2 border-t border-white/10">
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="font-mono text-primary font-bold text-sm">
+              {contractLabel(level!, suit!, doubled, declarer!)}
+            </span>
+            <span className={`font-bold text-sm ${previewScore! >= 0 ? "text-blue-400" : "text-orange-400"}`}>
+              {nsScoreLabel(previewScore!)}
+            </span>
+          </div>
+          <Button
+            size="sm"
+            onClick={handleSubmit}
+            isLoading={submitMutation.isPending}
+            disabled={!canPreview}
+          >
+            Zapisz
+          </Button>
+        </div>
+      )}
+
+      {submitMutation.isError && (
+        <p className="text-xs text-destructive">Błąd zapisu. Spróbuj ponownie.</p>
+      )}
+    </div>
+  );
+}
 
 function TableCard({
   tableNumber,
@@ -76,16 +413,37 @@ function TableCard({
   );
 }
 
-function RoundInfoPanel({ tournamentId, currentRound, tableNames }: {
+function RoundInfoPanel({
+  tournamentId,
+  currentRound,
+  tableNames,
+  myTableNumber,
+  results,
+  onResultSaved,
+}: {
   tournamentId: string;
   currentRound: number;
   tableNames: Record<string, string>;
+  myTableNumber?: number | null;
+  results: BoardResult[];
+  onResultSaved: () => void;
 }) {
   const { data: roundsData } = useGetTournamentRounds(tournamentId);
   const round = roundsData?.rounds.find((r) => r.roundNumber === currentRound);
   const isIndividual = roundsData?.format === "individual";
 
+  const [expandedScoring, setExpandedScoring] = useState<Set<number>>(new Set());
+
   if (!roundsData || !round) return null;
+
+  const toggleScoring = (tableNumber: number) => {
+    setExpandedScoring((prev) => {
+      const next = new Set(prev);
+      if (next.has(tableNumber)) next.delete(tableNumber);
+      else next.add(tableNumber);
+      return next;
+    });
+  };
 
   return (
     <div className="mb-8">
@@ -98,85 +456,151 @@ function RoundInfoPanel({ tournamentId, currentRound, tableNames }: {
       </div>
 
       <div className="space-y-4">
-        {round.tables.map((t) => (
-          <div key={t.tableNumber} className={`glass-panel rounded-2xl border overflow-hidden ${t.isBye ? "border-yellow-500/20" : "border-white/10"}`}>
-            <div className="flex items-center justify-between px-5 py-3 bg-secondary/40 border-b border-white/5">
-              <div className="flex items-center gap-3">
-                <div className="h-8 w-8 rounded-lg bg-primary/20 flex items-center justify-center border border-primary/30">
-                  <span className="font-mono font-bold text-primary text-sm">{t.tableNumber}</span>
-                </div>
-                <span className="font-semibold text-foreground">{tableNames[String(t.tableNumber)] || t.tableName}</span>
-                {t.isBye && <span className="text-xs text-yellow-400 border border-yellow-500/30 bg-yellow-500/10 px-2 py-0.5 rounded">niekompletny</span>}
-              </div>
-            </div>
+        {round.tables.map((t) => {
+          const isMyTable = myTableNumber === t.tableNumber;
+          const showScoring = isMyTable || expandedScoring.has(t.tableNumber);
+          const tableResults = results.filter(
+            (r) => r.roundNumber === currentRound && r.tableNumber === t.tableNumber,
+          );
+          const entered = tableResults.length;
+          const total = t.deals.length;
 
-            {isIndividual ? (
-              <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-white/5">
-                {([
-                  { label: "N", name: "Północ", player: t.nsPair[0], cls: "text-blue-400", bg: "bg-blue-500/10 border-blue-500/20" },
-                  { label: "S", name: "Południe", player: t.nsPair[1], cls: "text-sky-400", bg: "bg-sky-500/10 border-sky-500/20" },
-                  { label: "E", name: "Wschód", player: t.ewPair[0], cls: "text-orange-400", bg: "bg-orange-500/10 border-orange-500/20" },
-                  { label: "W", name: "Zachód", player: t.ewPair[1], cls: "text-amber-400", bg: "bg-amber-500/10 border-amber-500/20" },
-                ] as const).map(({ label, name, player }) => (
-                  <div key={label} className="p-4">
-                    <div className={`text-xs font-bold uppercase tracking-widest mb-2 ${
-                      label === "N" ? "text-blue-400" : label === "S" ? "text-sky-400" : label === "E" ? "text-orange-400" : "text-amber-400"
-                    }`}>{label} ({name})</div>
-                    {player ? (
-                      <div className="text-sm font-medium text-foreground">
-                        {player.fullName}{player.nickname ? <span className="text-xs text-muted-foreground ml-1">({player.nickname})</span> : null}
-                      </div>
-                    ) : (
+          return (
+            <div
+              key={t.tableNumber}
+              className={`glass-panel rounded-2xl border overflow-hidden ${
+                isMyTable ? "border-primary/30" : t.isBye ? "border-yellow-500/20" : "border-white/10"
+              }`}
+            >
+              <div className="flex items-center justify-between px-5 py-3 bg-secondary/40 border-b border-white/5">
+                <div className="flex items-center gap-3">
+                  <div className="h-8 w-8 rounded-lg bg-primary/20 flex items-center justify-center border border-primary/30">
+                    <span className="font-mono font-bold text-primary text-sm">{t.tableNumber}</span>
+                  </div>
+                  <span className="font-semibold text-foreground">{tableNames[String(t.tableNumber)] || t.tableName}</span>
+                  {isMyTable && (
+                    <span className="text-xs text-primary/80 border border-primary/30 bg-primary/10 px-2 py-0.5 rounded flex items-center gap-1">
+                      <MapPin className="h-3 w-3" /> Twój stół
+                    </span>
+                  )}
+                  {t.isBye && <span className="text-xs text-yellow-400 border border-yellow-500/30 bg-yellow-500/10 px-2 py-0.5 rounded">niekompletny</span>}
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className={`text-xs font-medium ${entered === total ? "text-green-400" : "text-muted-foreground"}`}>
+                    {entered}/{total} wpisanych
+                  </span>
+                  <button
+                    onClick={() => toggleScoring(t.tableNumber)}
+                    className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded"
+                    title={showScoring ? "Ukryj" : "Wpisz wyniki"}
+                  >
+                    {showScoring ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              {isIndividual ? (
+                <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-white/5">
+                  {([
+                    { label: "N", name: "Północ", player: t.nsPair[0], cls: "text-blue-400" },
+                    { label: "S", name: "Południe", player: t.nsPair[1], cls: "text-sky-400" },
+                    { label: "E", name: "Wschód", player: t.ewPair[0], cls: "text-orange-400" },
+                    { label: "W", name: "Zachód", player: t.ewPair[1], cls: "text-amber-400" },
+                  ] as const).map(({ label, name, player, cls }) => (
+                    <div key={label} className="p-4">
+                      <div className={`text-xs font-bold uppercase tracking-widest mb-2 ${cls}`}>{label} ({name})</div>
+                      {player ? (
+                        <div className="text-sm font-medium text-foreground">
+                          {player.fullName}{player.nickname ? <span className="text-xs text-muted-foreground ml-1">({player.nickname})</span> : null}
+                        </div>
+                      ) : (
+                        <p className="text-muted-foreground text-sm italic">Brak</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-white/5">
+                  <div className="p-4">
+                    <div className="text-xs font-bold uppercase tracking-widest text-blue-400 mb-2">NS (Północ–Południe)</div>
+                    {t.nsPair.length === 0 ? (
                       <p className="text-muted-foreground text-sm italic">Brak</p>
+                    ) : (
+                      <ul className="space-y-1">
+                        {t.nsPair.map((p, i) => (
+                          <li key={i} className="text-sm font-medium text-foreground">
+                            {p.fullName}{p.nickname ? <span className="text-xs text-muted-foreground ml-1">({p.nickname})</span> : null}
+                          </li>
+                        ))}
+                      </ul>
                     )}
                   </div>
-                ))}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-white/5">
-                <div className="p-4">
-                  <div className="text-xs font-bold uppercase tracking-widest text-blue-400 mb-2">NS (Północ–Południe)</div>
-                  {t.nsPair.length === 0 ? (
-                    <p className="text-muted-foreground text-sm italic">Brak</p>
-                  ) : (
-                    <ul className="space-y-1">
-                      {t.nsPair.map((p, i) => (
-                        <li key={i} className="text-sm font-medium text-foreground">
-                          {p.fullName}{p.nickname ? <span className="text-xs text-muted-foreground ml-1">({p.nickname})</span> : null}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-                <div className="p-4">
-                  <div className="text-xs font-bold uppercase tracking-widest text-orange-400 mb-2">EW (Wschód–Zachód)</div>
-                  {t.ewPair.length === 0 ? (
-                    <p className="text-muted-foreground text-sm italic">Brak</p>
-                  ) : (
-                    <ul className="space-y-1">
-                      {t.ewPair.map((p, i) => (
-                        <li key={i} className="text-sm font-medium text-foreground">
-                          {p.fullName}{p.nickname ? <span className="text-xs text-muted-foreground ml-1">({p.nickname})</span> : null}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </div>
-            )}
-
-            <div className="px-5 pb-4 pt-2 border-t border-white/5 bg-secondary/20">
-              <div className="flex flex-wrap gap-2">
-                {t.deals.map((d) => (
-                  <div key={d.dealNumber} className="bg-secondary/60 border border-white/5 rounded-lg px-3 py-1.5 text-xs flex items-center gap-2">
-                    <span className="font-mono text-muted-foreground">#{d.absoluteBoardNumber}</span>
-                    <span className="text-foreground font-medium">Rozdaje: <span className="text-primary font-bold">{d.dealer}</span></span>
+                  <div className="p-4">
+                    <div className="text-xs font-bold uppercase tracking-widest text-orange-400 mb-2">EW (Wschód–Zachód)</div>
+                    {t.ewPair.length === 0 ? (
+                      <p className="text-muted-foreground text-sm italic">Brak</p>
+                    ) : (
+                      <ul className="space-y-1">
+                        {t.ewPair.map((p, i) => (
+                          <li key={i} className="text-sm font-medium text-foreground">
+                            {p.fullName}{p.nickname ? <span className="text-xs text-muted-foreground ml-1">({p.nickname})</span> : null}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
-                ))}
+                </div>
+              )}
+
+              <div className={`border-t border-white/5 ${showScoring ? "bg-secondary/20 p-4 space-y-3" : "px-5 pb-4 pt-2 bg-secondary/20"}`}>
+                {showScoring ? (
+                  <>
+                    <div className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-2">Wpisywanie wyników</div>
+                    {t.deals.map((d) => {
+                      const existingResult = tableResults.find((r) => r.absoluteBoardNumber === d.absoluteBoardNumber);
+                      return (
+                        <DealResultEntry
+                          key={d.absoluteBoardNumber}
+                          deal={d}
+                          tournamentId={tournamentId}
+                          roundNumber={currentRound}
+                          tableNumber={t.tableNumber}
+                          existingResult={existingResult}
+                          onSaved={onResultSaved}
+                        />
+                      );
+                    })}
+                  </>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {t.deals.map((d) => {
+                      const existingResult = tableResults.find((r) => r.absoluteBoardNumber === d.absoluteBoardNumber);
+                      return (
+                        <div
+                          key={d.dealNumber}
+                          className={`rounded-lg px-3 py-1.5 text-xs flex items-center gap-2 border ${
+                            existingResult
+                              ? "bg-green-500/10 border-green-500/20"
+                              : "bg-secondary/60 border-white/5"
+                          }`}
+                        >
+                          {existingResult && <CheckCircle2 className="h-3 w-3 text-green-400" />}
+                          <span className="font-mono text-muted-foreground">#{d.absoluteBoardNumber}</span>
+                          <span className="text-foreground font-medium">Rozdaje: <span className="text-primary font-bold">{d.dealer}</span></span>
+                          {existingResult && (
+                            <span className={`font-mono font-bold ${existingResult.nsScore >= 0 ? "text-blue-400" : "text-orange-400"}`}>
+                              {nsScoreLabel(existingResult.nsScore)}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -186,6 +610,9 @@ function TournamentView({ code }: { code: string }) {
   const queryClient = useQueryClient();
   const { data: tournament, isLoading, isError, refetch, isFetching } = useJoinTournament(code);
   const selfJoinMutation = useSelfJoinTournament();
+  const { data: resultsData } = useGetTournamentResults(tournament?.id ?? "", {
+    query: { enabled: !!tournament?.id && tournament.status !== "draft" },
+  });
 
   const handleSelfJoin = () => {
     selfJoinMutation.mutate({ code }, {
@@ -193,6 +620,12 @@ function TournamentView({ code }: { code: string }) {
         queryClient.invalidateQueries({ queryKey: getJoinTournamentQueryKey(code) });
       },
     });
+  };
+
+  const handleResultSaved = () => {
+    if (tournament?.id) {
+      queryClient.invalidateQueries({ queryKey: getTournamentResultsQueryKey(tournament.id) });
+    }
   };
 
   if (isLoading) {
@@ -250,8 +683,8 @@ function TournamentView({ code }: { code: string }) {
   const myPlayerId = tournament.myPlayerId ?? null;
   const myTableNumber = tournament.myTableNumber ?? null;
   const amIRegistered = !!myPlayerId;
+  const allResults = resultsData?.results ?? [];
 
-  // Build initial seat map (for non-active view)
   const tables: Map<number, { ns: { fullName: string; nickname?: string | null; playerId: string }[]; ew: { fullName: string; nickname?: string | null; playerId: string }[] }> = new Map();
   for (let i = 1; i <= tournament.tableCount; i++) {
     tables.set(i, { ns: [], ew: [] });
@@ -297,6 +730,11 @@ function TournamentView({ code }: { code: string }) {
                   Runda {currentRound}/{tournament.roundCount}
                 </span>
               )}
+              {resultsData && (
+                <span className="bg-secondary/50 border border-white/5 rounded-lg px-3 py-1.5 text-muted-foreground">
+                  Wyniki: <span className="font-medium text-foreground">{resultsData.progress.entered}/{resultsData.progress.total}</span>
+                </span>
+              )}
             </div>
           </div>
           <div className="flex items-center gap-3 shrink-0">
@@ -311,7 +749,6 @@ function TournamentView({ code }: { code: string }) {
         </div>
       </div>
 
-      {/* Player status panel */}
       {!amIRegistered ? (
         <div className="mb-8 glass-panel rounded-2xl p-6 border border-cyan-500/30 bg-cyan-500/5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -326,11 +763,7 @@ function TournamentView({ code }: { code: string }) {
                 </p>
               </div>
             </div>
-            <Button
-              onClick={handleSelfJoin}
-              isLoading={selfJoinMutation.isPending}
-              className="shrink-0"
-            >
+            <Button onClick={handleSelfJoin} isLoading={selfJoinMutation.isPending} className="shrink-0">
               <UserPlus className="h-4 w-4 mr-2" />
               Dołącz do turnieju
             </Button>
@@ -362,23 +795,24 @@ function TournamentView({ code }: { code: string }) {
             <div>
               <h3 className="font-bold text-foreground">Twoje miejsce: Stół {myTableNumber}</h3>
               <p className="text-sm text-muted-foreground mt-0.5">
-                Twoje przypisanie jest zaznaczone poniżej.
+                Twój stół jest oznaczony i rozwinięty poniżej do wpisywania wyników.
               </p>
             </div>
           </div>
         </div>
       )}
 
-      {/* Active tournament: show current round plan */}
       {isActive && (
         <RoundInfoPanel
           tournamentId={tournament.id}
           currentRound={currentRound}
           tableNames={tableNamesMap}
+          myTableNumber={myTableNumber}
+          results={allResults}
+          onResultSaved={handleResultSaved}
         />
       )}
 
-      {/* Static seating (always visible) */}
       <div className="flex items-center gap-3 mb-6">
         <Users className="h-5 w-5 text-muted-foreground" />
         <h2 className="text-xl font-bold text-foreground">

@@ -11,11 +11,14 @@ import {
   useUpdateTournamentStatus,
   useUpdateTournamentRound,
   useGetTournamentRounds,
+  useGetTournamentResults,
   getGetTournamentQueryKey,
   getGetTournamentRoundsQueryKey,
 } from "@workspace/api-client-react";
-import type { RoundPlan, ErrorResponse } from "@workspace/api-client-react";
+import type { RoundPlan, ErrorResponse, BoardResult } from "@workspace/api-client-react";
 import type { ErrorType } from "@workspace/api-client-react";
+import { contractLabel, nsScoreLabel } from "@/utils/bridgeScoring";
+import type { Suit, Doubled, Direction } from "@/utils/bridgeScoring";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Copy,
@@ -32,6 +35,8 @@ import {
   ChevronLeft,
   ChevronRight,
   CalendarDays,
+  ClipboardList,
+  CheckCircle2,
 } from "lucide-react";
 import { Link } from "wouter";
 import { useForm } from "react-hook-form";
@@ -285,9 +290,13 @@ export default function TournamentDetail() {
   const updateStatusMutation = useUpdateTournamentStatus();
   const updateRoundMutation = useUpdateTournamentRound();
 
+  const { data: resultsData } = useGetTournamentResults(id, {
+    query: { enabled: !!id && tournament?.status !== "draft" },
+  });
+
   const [isAddPlayerOpen, setIsAddPlayerOpen] = useState(false);
   const [localTableNames, setLocalTableNames] = useState<Record<string, string>>({});
-  const [activeTab, setActiveTab] = useState<"tables" | "rounds">("tables");
+  const [activeTab, setActiveTab] = useState<"tables" | "rounds" | "results">("tables");
   const [viewingRound, setViewingRound] = useState<number>(1);
 
   useEffect(() => {
@@ -577,7 +586,7 @@ export default function TournamentDetail() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 mb-6 p-1 bg-secondary/30 rounded-xl border border-white/5 w-fit">
+      <div className="flex gap-1 mb-6 p-1 bg-secondary/30 rounded-xl border border-white/5 w-fit flex-wrap">
         <button
           onClick={() => setActiveTab("tables")}
           className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
@@ -600,6 +609,24 @@ export default function TournamentDetail() {
           <CalendarDays className="h-4 w-4 mr-2 inline-block" />
           Plan rund
         </button>
+        {(isActive || isFinished) && (
+          <button
+            onClick={() => setActiveTab("results")}
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all relative ${
+              activeTab === "results"
+                ? "bg-primary text-white shadow-lg shadow-primary/20"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <ClipboardList className="h-4 w-4 mr-2 inline-block" />
+            Wyniki
+            {resultsData && (
+              <span className={`ml-1.5 text-xs px-1.5 py-0.5 rounded-full ${activeTab === "results" ? "bg-white/20" : "bg-primary/20 text-primary"}`}>
+                {resultsData.progress.entered}/{resultsData.progress.total}
+              </span>
+            )}
+          </button>
+        )}
       </div>
 
       {/* Stoły Tab */}
@@ -826,6 +853,85 @@ export default function TournamentDetail() {
           {roundsData && roundsData.rounds.length === 0 && (
             <div className="glass-panel rounded-2xl p-10 text-center text-muted-foreground border border-white/10">
               Brak danych planu rund.
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Wyniki Tab */}
+      {activeTab === "results" && (
+        <div className="space-y-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-2xl font-display font-bold">Wpisane wyniki</h2>
+            {resultsData && (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <CheckCircle2 className={`h-4 w-4 ${resultsData.progress.entered === resultsData.progress.total ? "text-green-400" : "text-muted-foreground"}`} />
+                <span>
+                  Wpisano <span className="font-bold text-foreground">{resultsData.progress.entered}</span> z <span className="font-bold text-foreground">{resultsData.progress.total}</span> rozdań
+                </span>
+              </div>
+            )}
+          </div>
+
+          {!resultsData || resultsData.results.length === 0 ? (
+            <div className="glass-panel rounded-2xl p-12 text-center border border-white/10">
+              <ClipboardList className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-40" />
+              <h3 className="text-lg font-bold text-foreground mb-2">Brak wpisanych wyników</h3>
+              <p className="text-muted-foreground text-sm">
+                Gracze mogą wpisywać wyniki na widoku stołu (kod: <span className="font-mono font-bold text-primary">{tournament.joinCode}</span>).
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {Array.from(
+                resultsData.results.reduce((acc, r) => {
+                  const key = r.roundNumber;
+                  if (!acc.has(key)) acc.set(key, []);
+                  acc.get(key)!.push(r);
+                  return acc;
+                }, new Map<number, BoardResult[]>()),
+              )
+                .sort(([a], [b]) => a - b)
+                .map(([roundNum, roundResults]) => (
+                  <div key={roundNum} className="glass-panel rounded-2xl border border-white/10 overflow-hidden">
+                    <div className="px-5 py-3 bg-secondary/40 border-b border-white/5 flex items-center gap-3">
+                      <div className="h-7 w-7 rounded-lg bg-primary/20 flex items-center justify-center border border-primary/30">
+                        <span className="font-mono font-bold text-primary text-xs">{roundNum}</span>
+                      </div>
+                      <span className="font-semibold text-foreground">Runda {roundNum}</span>
+                      <span className="text-xs text-muted-foreground">{roundResults.length} wyników</span>
+                    </div>
+                    <div className="divide-y divide-white/5">
+                      {roundResults
+                        .sort((a, b) => a.tableNumber - b.tableNumber || a.absoluteBoardNumber - b.absoluteBoardNumber)
+                        .map((r) => {
+                          const label = contractLabel(
+                            r.level,
+                            r.suit as Suit,
+                            r.doubled as Doubled,
+                            r.declarer as Direction,
+                          );
+                          const resultText = r.result >= 0
+                            ? r.result === 0 ? "dokładnie" : `+${r.result}`
+                            : `${r.result}`;
+                          return (
+                            <div key={r.id} className="flex items-center justify-between px-5 py-3 hover:bg-white/[0.02] transition-colors text-sm gap-4">
+                              <div className="flex items-center gap-3 flex-wrap">
+                                <span className="text-xs text-muted-foreground font-mono w-16">
+                                  St. {r.tableNumber} / #{r.absoluteBoardNumber}
+                                </span>
+                                <span className="font-mono font-bold text-primary">{label}</span>
+                                <span className="text-xs text-muted-foreground">{resultText}</span>
+                              </div>
+                              <span className={`font-mono font-bold text-sm shrink-0 ${r.nsScore >= 0 ? "text-blue-400" : "text-orange-400"}`}>
+                                {nsScoreLabel(r.nsScore)}
+                              </span>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  </div>
+                ))}
             </div>
           )}
         </div>

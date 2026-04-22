@@ -3,6 +3,7 @@ import healthRouter from "./health.js";
 import authRouter from "./auth.js";
 import playersRouter from "./players.js";
 import tournamentsRouter from "./tournaments.js";
+import resultsRouter from "./results.js";
 
 const router: IRouter = Router();
 
@@ -10,5 +11,6 @@ router.use(healthRouter);
 router.use(authRouter);
 router.use(playersRouter);
 router.use(tournamentsRouter);
+router.use(resultsRouter);
 
 export default router;
