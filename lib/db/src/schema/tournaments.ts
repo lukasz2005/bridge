@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, integer, jsonb, pgTable, timestamp, varchar } from "drizzle-orm/pg-core";
+import { boolean, integer, jsonb, pgTable, timestamp, unique, varchar } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -72,21 +72,33 @@ export const createTournamentSchema = z.object({
   vulnerabilityMode: z.enum(["standard", "all_none", "manual"]).optional().default("standard"),
 });
 
-export const boardResultsTable = pgTable("board_results", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  tournamentId: varchar("tournament_id").notNull(),
-  roundNumber: integer("round_number").notNull(),
-  tableNumber: integer("table_number").notNull(),
-  absoluteBoardNumber: integer("absolute_board_number").notNull(),
-  level: integer("level").notNull(),
-  suit: varchar("suit", { enum: ["C", "D", "H", "S", "NT"] }).notNull(),
-  doubled: varchar("doubled", { enum: ["none", "doubled", "redoubled"] }).notNull().default("none"),
-  declarer: varchar("declarer", { enum: ["N", "S", "E", "W"] }).notNull(),
-  result: integer("result").notNull(),
-  nsScore: integer("ns_score").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
-});
+export const boardResultsTable = pgTable(
+  "board_results",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    tournamentId: varchar("tournament_id").notNull(),
+    roundNumber: integer("round_number").notNull(),
+    tableNumber: integer("table_number").notNull(),
+    absoluteBoardNumber: integer("absolute_board_number").notNull(),
+    level: integer("level").notNull(),
+    suit: varchar("suit", { enum: ["C", "D", "H", "S", "NT"] }).notNull(),
+    doubled: varchar("doubled", { enum: ["none", "doubled", "redoubled"] }).notNull().default("none"),
+    declarer: varchar("declarer", { enum: ["N", "S", "E", "W"] }).notNull(),
+    result: integer("result").notNull(),
+    nsScore: integer("ns_score").notNull(),
+    enteredByTable: boolean("entered_by_table").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+  },
+  (t) => [
+    unique("board_results_unique_per_board").on(
+      t.tournamentId,
+      t.roundNumber,
+      t.tableNumber,
+      t.absoluteBoardNumber,
+    ),
+  ],
+);
 
 export type Tournament = typeof tournamentsTable.$inferSelect;
 export type TournamentPlayer = typeof tournamentPlayersTable.$inferSelect;

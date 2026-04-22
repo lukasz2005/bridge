@@ -1,6 +1,12 @@
 import { Router, type IRouter } from "express";
-import { db, tournamentsTable, boardResultsTable, tournamentPlayersTable, playersTable } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import {
+  db,
+  tournamentsTable,
+  boardResultsTable,
+  tournamentPlayersTable,
+  playersTable,
+} from "@workspace/db";
+import { eq, and, SQL } from "drizzle-orm";
 import { requireAuth } from "../middlewares/authMiddleware.js";
 import { calculateBridgeScore } from "../utils/bridgeScoring.js";
 import { z } from "zod/v4";
@@ -12,19 +18,25 @@ const VULNERABILITY_STANDARD: Array<"none" | "ns" | "ew" | "both"> = [
   "both", "none", "ns", "ew",
 ];
 
-function getBoardVulnerability(absoluteBoardNumber: number, vulnerabilityMode: string): "none" | "ns" | "ew" | "both" {
+function getBoardVulnerability(
+  absoluteBoardNumber: number,
+  vulnerabilityMode: string,
+): "none" | "ns" | "ew" | "both" {
   if (vulnerabilityMode === "all_none") return "none";
   const idx = (absoluteBoardNumber - 1) % 16;
   return VULNERABILITY_STANDARD[idx];
 }
 
 /**
- * Check if a user has access to a tournament (is organizer or registered participant).
+ * Find the table number the user is assigned to in a tournament (via their userId → player → tournamentPlayer).
+ * Returns null if the user is not a participant.
  */
-async function isTournamentParticipant(tournamentId: string, userId: string, organizerId: string): Promise<boolean> {
-  if (organizerId === userId) return true;
+async function getParticipantTableNumber(
+  tournamentId: string,
+  userId: string,
+): Promise<number | null> {
   const rows = await db
-    .select({ id: tournamentPlayersTable.id })
+    .select({ tableNumber: tournamentPlayersTable.tableNumber })
     .from(tournamentPlayersTable)
     .innerJoin(playersTable, eq(playersTable.id, tournamentPlayersTable.playerId))
     .where(
@@ -34,7 +46,8 @@ async function isTournamentParticipant(tournamentId: string, userId: string, org
       ),
     )
     .limit(1);
-  return rows.length > 0;
+  if (rows.length === 0 || rows[0].tableNumber == null) return null;
+  return rows[0].tableNumber;
 }
 
 const submitResultSchema = z.object({
@@ -52,6 +65,7 @@ const router: IRouter = Router();
 
 router.post("/tournaments/:id/results", requireAuth, async (req, res) => {
   const { id } = req.params;
+  const userId = req.user!.id;
 
   const [tournament] = await db
     .select()
@@ -68,11 +82,16 @@ router.post("/tournaments/:id/results", requireAuth, async (req, res) => {
     return;
   }
 
-  const userId = req.user!.id;
-  const hasAccess = await isTournamentParticipant(id, userId, tournament.organizerId);
-  if (!hasAccess) {
-    res.status(403).json({ error: "Brak uprawnień do wpisywania wyników w tym turnieju" });
-    return;
+  // Determine caller's role
+  const isOrganizer = tournament.organizerId === userId;
+  let callerTableNumber: number | null = null;
+
+  if (!isOrganizer) {
+    callerTableNumber = await getParticipantTableNumber(id, userId);
+    if (callerTableNumber === null) {
+      res.status(403).json({ error: "Brak uprawnień do wpisywania wyników w tym turnieju" });
+      return;
+    }
   }
 
   const parsed = submitResultSchema.safeParse(req.body);
@@ -83,18 +102,47 @@ router.post("/tournaments/:id/results", requireAuth, async (req, res) => {
 
   const { roundNumber, tableNumber, absoluteBoardNumber, level, suit, doubled, declarer, result } = parsed.data;
 
-  const maxTricks = level + 6;
-  if (result > 0 && result + level > 7) {
-    res.status(400).json({ error: `Zbyt wiele nadróbek: kontrakt ${level} + ${result} nadróbek = ${level + result} > 7` });
+  // Non-organizer participants may only submit for their own table
+  if (!isOrganizer && tableNumber !== callerTableNumber) {
+    res
+      .status(403)
+      .json({ error: `Możesz wpisywać wyniki tylko dla swojego stołu (stół ${callerTableNumber})` });
     return;
   }
-  if (Math.abs(result) > 13 - maxTricks) {
-    res.status(400).json({ error: "Nieprawidłowa liczba lewek" });
+
+  // Validate round number is within tournament bounds
+  if (roundNumber < 1 || roundNumber > tournament.roundCount) {
+    res.status(400).json({ error: `Nieprawidłowy numer rundy (turniej ma ${tournament.roundCount} rundy)` });
+    return;
+  }
+
+  // Validate table number is within tournament bounds
+  if (tableNumber < 1 || tableNumber > tournament.tableCount) {
+    res.status(400).json({ error: `Nieprawidłowy numer stołu (turniej ma ${tournament.tableCount} stołów)` });
+    return;
+  }
+
+  // Validate the absolute board number belongs to this round/table combination
+  const minBoard = (roundNumber - 1) * tournament.dealsPerRound + 1;
+  const maxBoard = roundNumber * tournament.dealsPerRound;
+  if (absoluteBoardNumber < minBoard || absoluteBoardNumber > maxBoard) {
+    res.status(400).json({
+      error: `Rozdanie #${absoluteBoardNumber} nie należy do rundy ${roundNumber} (rozdania ${minBoard}–${maxBoard})`,
+    });
+    return;
+  }
+
+  // Validate overtricks (result + level must not exceed 7)
+  if (result > 0 && result + level > 7) {
+    res.status(400).json({
+      error: `Zbyt wiele nadróbek: kontrakt ${level} + ${result} nadróbek przekracza 7`,
+    });
     return;
   }
 
   const vulnerability = getBoardVulnerability(absoluteBoardNumber, tournament.vulnerabilityMode);
   const nsScore = calculateBridgeScore(level, suit, doubled, declarer, result, vulnerability);
+  const enteredByTable = !isOrganizer;
 
   const existing = await db
     .select()
@@ -113,13 +161,25 @@ router.post("/tournaments/:id/results", requireAuth, async (req, res) => {
   if (existing.length > 0) {
     [savedResult] = await db
       .update(boardResultsTable)
-      .set({ level, suit, doubled, declarer, result, nsScore })
+      .set({ level, suit, doubled, declarer, result, nsScore, enteredByTable })
       .where(eq(boardResultsTable.id, existing[0].id))
       .returning();
   } else {
     [savedResult] = await db
       .insert(boardResultsTable)
-      .values({ tournamentId: id, roundNumber, tableNumber, absoluteBoardNumber, level, suit, doubled, declarer, result, nsScore })
+      .values({
+        tournamentId: id,
+        roundNumber,
+        tableNumber,
+        absoluteBoardNumber,
+        level,
+        suit,
+        doubled,
+        declarer,
+        result,
+        nsScore,
+        enteredByTable,
+      })
       .returning();
   }
 
@@ -128,6 +188,7 @@ router.post("/tournaments/:id/results", requireAuth, async (req, res) => {
 
 router.get("/tournaments/:id/results", requireAuth, async (req, res) => {
   const { id } = req.params;
+  const userId = req.user!.id;
 
   const [tournament] = await db
     .select()
@@ -139,27 +200,41 @@ router.get("/tournaments/:id/results", requireAuth, async (req, res) => {
     return;
   }
 
-  const userId = req.user!.id;
-  const hasAccess = await isTournamentParticipant(id, userId, tournament.organizerId);
-  if (!hasAccess) {
-    res.status(403).json({ error: "Brak uprawnień do przeglądania wyników tego turnieju" });
-    return;
+  // Check access: organizer or registered participant
+  const isOrganizer = tournament.organizerId === userId;
+  if (!isOrganizer) {
+    const participantTable = await getParticipantTableNumber(id, userId);
+    if (participantTable === null) {
+      res.status(403).json({ error: "Brak uprawnień do przeglądania wyników tego turnieju" });
+      return;
+    }
+  }
+
+  // Optional query-param filters
+  const roundFilter = req.query.roundNumber ? parseInt(req.query.roundNumber as string, 10) : null;
+  const tableFilter = req.query.tableNumber ? parseInt(req.query.tableNumber as string, 10) : null;
+
+  const conditions: SQL[] = [eq(boardResultsTable.tournamentId, id)];
+  if (roundFilter !== null && !isNaN(roundFilter)) {
+    conditions.push(eq(boardResultsTable.roundNumber, roundFilter));
+  }
+  if (tableFilter !== null && !isNaN(tableFilter)) {
+    conditions.push(eq(boardResultsTable.tableNumber, tableFilter));
   }
 
   const results = await db
     .select()
     .from(boardResultsTable)
-    .where(eq(boardResultsTable.tournamentId, id));
+    .where(and(...conditions));
 
   const totalBoards = tournament.roundCount * tournament.dealsPerRound * tournament.tableCount;
-  const waivedBoards = 0;
 
   res.json({
     tournamentId: id,
     results,
     progress: {
       entered: results.length,
-      total: totalBoards - waivedBoards,
+      total: totalBoards,
     },
   });
 });
