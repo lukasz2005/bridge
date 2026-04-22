@@ -132,10 +132,19 @@ router.post("/tournaments/:id/results", requireAuth, async (req, res) => {
     return;
   }
 
-  // Validate overtricks (result + level must not exceed 7)
+  // Validate overtricks: result + level must not exceed 7 (max 7 tricks made)
   if (result > 0 && result + level > 7) {
     res.status(400).json({
       error: `Zbyt wiele nadróbek: kontrakt ${level} + ${result} nadróbek przekracza 7`,
+    });
+    return;
+  }
+
+  // Validate undertricks: cannot go down more tricks than are possible
+  // To make a level-N contract you need N+6 tricks; taking 0 tricks means -N-6 at most
+  if (result < 0 && Math.abs(result) > level + 6) {
+    res.status(400).json({
+      error: `Zbyt wiele lewek w dół: kontrakt ${level} może być w dół maksymalnie ${level + 6}`,
     });
     return;
   }
