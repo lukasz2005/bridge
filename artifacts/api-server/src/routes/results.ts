@@ -82,6 +82,11 @@ router.post("/tournaments/:id/results", requireAuth, async (req, res) => {
     return;
   }
 
+  if (tournament.status === "finished") {
+    res.status(409).json({ error: "Turniej zakończony — wyniki są zamrożone i nie mogą być zmieniane" });
+    return;
+  }
+
   // Determine caller's role
   const isOrganizer = tournament.organizerId === userId;
   let callerTableNumber: number | null = null;
@@ -258,6 +263,11 @@ router.delete("/tournaments/:id/results/:resultId", requireAuth, async (req, res
 
   if (!tournament) {
     res.status(404).json({ error: "Turniej nie znaleziony" });
+    return;
+  }
+
+  if (tournament.status === "finished") {
+    res.status(409).json({ error: "Turniej zakończony — wyniki są zamrożone i nie mogą być usuwane" });
     return;
   }
 
