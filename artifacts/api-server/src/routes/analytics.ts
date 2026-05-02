@@ -480,6 +480,14 @@ router.get("/tournaments/:id/export", requireAuth, async (req, res) => {
       "ns_score",
       "table_imps_ns",
     ].join(",");
+    // CSV-safe formatter: quote any value, double internal quotes,
+    // and prefix risky leading characters (=, +, -, @, tab, CR) with a single quote
+    // to neutralize spreadsheet formula injection.
+    const csv = (v: unknown): string => {
+      let s = v === null || v === undefined ? "" : String(v);
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return `"${s.replace(/"/g, '""')}"`;
+    };
     const lines = ctx.results
       .sort((a, b) => a.roundNumber - b.roundNumber || a.tableNumber - b.tableNumber || a.absoluteBoardNumber - b.absoluteBoardNumber)
       .map((r) => {
@@ -487,7 +495,7 @@ router.get("/tournaments/:id/export", requireAuth, async (req, res) => {
         return [
           r.roundNumber, r.tableNumber, r.absoluteBoardNumber, r.level,
           r.suit, r.doubled, r.declarer, r.result, r.nsScore, imp,
-        ].join(",");
+        ].map(csv).join(",");
       });
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="${safeName}.csv"`);

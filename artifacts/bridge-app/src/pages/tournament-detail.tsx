@@ -53,6 +53,12 @@ import { Dialog } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
+import { useI18n } from "@/lib/i18n";
+import { TournamentStatsTab } from "@/components/tournament-stats-tab";
+import { TournamentAiTab } from "@/components/tournament-ai-tab";
+import { TournamentExportTab } from "@/components/tournament-export-tab";
+import { Sparkles, Download } from "lucide-react";
 
 const addPlayerSchema = z.object({
   playerId: z.string().min(1, "Wybierz gracza"),
@@ -306,7 +312,9 @@ export default function TournamentDetail() {
 
   const [isAddPlayerOpen, setIsAddPlayerOpen] = useState(false);
   const [localTableNames, setLocalTableNames] = useState<Record<string, string>>({});
-  const [activeTab, setActiveTab] = useState<"tables" | "rounds" | "results" | "standings">("tables");
+  const [activeTab, setActiveTab] = useState<"tables" | "rounds" | "results" | "standings" | "stats" | "ai" | "export">("tables");
+  const { user } = useAuth();
+  const { t: tr } = useI18n();
   const [viewingRound, setViewingRound] = useState<number>(1);
 
   useEffect(() => {
@@ -647,10 +655,51 @@ export default function TournamentDetail() {
             }`}
           >
             <BarChart3 className="h-4 w-4 mr-2 inline-block" />
-            Ranking
+            {tr("td.tab.standings")}
           </button>
         )}
+        {(isActive || isFinished) && (
+          <button
+            onClick={() => setActiveTab("stats")}
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+              activeTab === "stats"
+                ? "bg-primary text-white shadow-lg shadow-primary/20"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <BarChart3 className="h-4 w-4 mr-2 inline-block" />
+            {tr("td.tab.stats")}
+          </button>
+        )}
+        {(isActive || isFinished) && (
+          <button
+            onClick={() => setActiveTab("ai")}
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+              activeTab === "ai"
+                ? "bg-primary text-white shadow-lg shadow-primary/20"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Sparkles className="h-4 w-4 mr-2 inline-block" />
+            {tr("td.tab.ai")}
+          </button>
+        )}
+        <button
+          onClick={() => setActiveTab("export")}
+          className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+            activeTab === "export"
+              ? "bg-primary text-white shadow-lg shadow-primary/20"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <Download className="h-4 w-4 mr-2 inline-block" />
+          {tr("td.tab.export")}
+        </button>
       </div>
+
+      {activeTab === "stats" && <TournamentStatsTab tournamentId={id} />}
+      {activeTab === "ai" && <TournamentAiTab tournamentId={id} isOrganizer={tournament.organizerId === user?.id} />}
+      {activeTab === "export" && <TournamentExportTab tournamentId={id} joinCode={tournament.joinCode} />}
 
       {/* Stoły Tab */}
       {activeTab === "tables" && (

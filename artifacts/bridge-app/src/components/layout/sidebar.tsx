@@ -4,12 +4,15 @@ import { useAuth } from "@/hooks/use-auth";
 import { useLogout } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
+import { LangSwitcher } from "./lang-switcher";
 
 export function Sidebar() {
   const [location] = useLocation();
   const { user } = useAuth();
   const logoutMutation = useLogout();
   const queryClient = useQueryClient();
+  const { t } = useI18n();
 
   const handleLogout = () => {
     logoutMutation.mutate(undefined, {
@@ -21,10 +24,10 @@ export function Sidebar() {
   };
 
   const navItems = [
-    { href: "/home", label: "Strona główna", icon: LayoutDashboard },
-    { href: "/tournaments", label: "Turnieje", icon: Trophy },
-    { href: "/players", label: "Baza graczy", icon: Users },
-    { href: "/stol", label: "Widok stołu", icon: TableProperties },
+    { href: "/home", label: t("nav.home"), icon: LayoutDashboard },
+    { href: "/tournaments", label: t("nav.tournaments"), icon: Trophy },
+    { href: "/players", label: t("nav.players"), icon: Users },
+    { href: "/stol", label: t("nav.table"), icon: TableProperties },
   ];
 
   return (
@@ -41,7 +44,7 @@ export function Sidebar() {
       <div className="flex-1 overflow-y-auto py-8 px-4">
         <div className="space-y-1">
           <p className="px-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-4">
-            Menu Główne
+            {t("nav.menu")}
           </p>
           {navItems.map((item) => {
             const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href));
@@ -64,8 +67,9 @@ export function Sidebar() {
         </div>
       </div>
 
-      <div className="border-t border-white/5 p-4">
-        <div className="mb-4 flex items-center gap-3 rounded-xl bg-white/5 p-3">
+      <div className="border-t border-white/5 p-4 space-y-3">
+        <LangSwitcher />
+        <div className="flex items-center gap-3 rounded-xl bg-white/5 p-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-slate-700 to-slate-600 text-sm font-bold text-white border border-white/10">
             {user?.fullName.charAt(0).toUpperCase()}
           </div>
@@ -80,7 +84,7 @@ export function Sidebar() {
           className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-destructive/10 hover:text-destructive"
         >
           <LogOut className="h-5 w-5" />
-          Wyloguj się
+          {t("nav.logout")}
         </button>
       </div>
     </div>

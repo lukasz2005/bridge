@@ -7,6 +7,7 @@ import { Trophy, TableProperties, LogOut, Hash, ArrowRight } from "lucide-react"
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LangSwitcher } from "@/components/layout/lang-switcher";
 
 export default function Home() {
   const { user } = useAuth();
@@ -48,6 +49,7 @@ export default function Home() {
             <span className="font-display font-bold text-lg text-foreground">BrydżTurniej</span>
           </div>
           <div className="flex items-center gap-3">
+            <LangSwitcher />
             <span className="text-sm text-muted-foreground hidden sm:block">
               Witaj, <span className="text-foreground font-medium">{user?.fullName}</span>
             </span>

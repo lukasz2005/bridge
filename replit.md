@@ -133,3 +133,26 @@ Features implemented (Stage 1, 2 & 3):
 ### `scripts` (`@workspace/scripts`)
 
 Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+
+## Stage 6: Statistics, AI features, Export, Archive, i18n
+
+### Backend (`artifacts/api-server/src/routes/analytics.ts`)
+- `GET /tournaments/:id/analytics` — entity (pair/player) statistics: boardsPlayed, declarerBoards, defenseBoards, totalImps, avgImpPerBoard, slamsBid, slamsMade, doubledContracts, gamesBid, partScoreBoards, biggestWin/Loss, comebackScore (improvement second-half vs first-half), aggressionIndex (game+ contracts/board), stabilityIndex (1 − stdev/avgIMP), defenseIndex (avg IMP when defending), plus 5 fancy rankings (mostAggressive, mostStable, bestDefense, slamHunters, bestComeback).
+- `GET /tournaments/:id/export?format=csv|json` — CSV: round/table/board/level/suit/doubled/declarer/result/ns_score/table_imps_ns. JSON: tournament + analytics snapshot. Auth: organizer or participant.
+- `POST /tournaments/:id/ai/summary` — generates a 3–5 sentence narrative tournament summary in PL/EN via Anthropic claude-haiku-4-5.
+- `POST /tournaments/:id/ai/suspicious` — heuristic prefilter (score outliers, repeated max scores per pair) feeds AI for plain-language flag report. Organizer-only.
+- `POST /tournaments/:id/ai/coaching` — per-pair (or whole-tournament) coaching tips based on declarer/defense splits, slam attempts, aggression score.
+
+### Frontend
+- `lib/i18n.tsx` — minimal PL/EN provider (`I18nProvider`, `useI18n`). ~80 keys. Persisted in localStorage.
+- `components/layout/lang-switcher.tsx` — PL/EN toggle in sidebar.
+- `components/tournament-stats-tab.tsx` — entity-level table with sortable fancy stats columns + 5 fancy ranking cards.
+- `components/tournament-ai-tab.tsx` — three on-demand AI cards (summary / suspicious for organizer / coaching with pair selector).
+- `components/tournament-export-tab.tsx` — CSV/JSON download buttons + share-link copy (`/stol/:joinCode`).
+- `pages/tournaments.tsx` — Active/Draft/Archive/All filter tabs with counts.
+- `pages/tournament-detail.tsx` — added Stats/AI/Export tab buttons (Stats/AI shown when active or finished; Export always).
+- `lib/api-client-react/src/index.ts` — exports `customFetch` (used by Stage 6 components for ad-hoc endpoints not in OpenAPI yet).
+
+### Anthropic integration
+- Env: `AI_INTEGRATIONS_ANTHROPIC_BASE_URL`, `AI_INTEGRATIONS_ANTHROPIC_API_KEY` (provisioned via Replit AI Integrations).
+- Calls `${BASE_URL}/v1/messages` directly with `model: "claude-haiku-4-5"`, `max_tokens: 800`, system prompt enforces target language (PL or EN) and concise tone.
