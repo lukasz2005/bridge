@@ -2,7 +2,12 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import type { UseQueryOptions, UseMutationOptions } from "@tanstack/react-query";
 import { customFetch } from "./custom-fetch";
 import type { ErrorType } from "./custom-fetch";
-import type { BoardResult, SubmitResultRequest, TournamentResultsResponse } from "./generated/api.schemas";
+import type {
+  BoardResult,
+  ResultHistoryResponse,
+  SubmitResultRequest,
+  TournamentResultsResponse,
+} from "./generated/api.schemas";
 
 export const getTournamentResultsQueryKey = (id: string) =>
   [`/api/tournaments/${id}/results`] as const;
@@ -54,5 +59,34 @@ export const useDeleteTournamentResult = <TError = ErrorType<unknown>>(options?:
   return useMutation<{ success: boolean }, TError, { id: string; resultId: string }>({
     mutationFn: ({ id, resultId }) => deleteTournamentResult(id, resultId),
     ...mutationOptions,
+  });
+};
+
+export const getResultHistoryQueryKey = (id: string, resultId: string) =>
+  [`/api/tournaments/${id}/results/${resultId}/history`] as const;
+
+export const getResultHistory = async (
+  id: string,
+  resultId: string,
+): Promise<ResultHistoryResponse> =>
+  customFetch<ResultHistoryResponse>(
+    `/api/tournaments/${id}/results/${resultId}/history`,
+    { method: "GET" },
+  );
+
+export const useGetResultHistory = <
+  TData = ResultHistoryResponse,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  resultId: string | null | undefined,
+  options?: { query?: UseQueryOptions<ResultHistoryResponse, TError, TData> },
+) => {
+  const { query: queryOptions } = options ?? {};
+  return useQuery<ResultHistoryResponse, TError, TData>({
+    queryKey: getResultHistoryQueryKey(id, resultId ?? ""),
+    queryFn: () => getResultHistory(id, resultId!),
+    enabled: !!id && !!resultId,
+    ...queryOptions,
   });
 };

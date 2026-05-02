@@ -3,29 +3,15 @@ import {
   db,
   tournamentsTable,
   boardResultsTable,
+  boardResultChangesTable,
   tournamentPlayersTable,
   playersTable,
 } from "@workspace/db";
-import { eq, and, SQL } from "drizzle-orm";
+import { eq, and, asc, SQL } from "drizzle-orm";
 import { requireAuth } from "../middlewares/authMiddleware.js";
 import { calculateBridgeScore } from "../utils/bridgeScoring.js";
+import { vulnerabilityForBoard } from "./tournaments.js";
 import { z } from "zod/v4";
-
-const VULNERABILITY_STANDARD: Array<"none" | "ns" | "ew" | "both"> = [
-  "none", "ns", "ew", "both",
-  "ns", "ew", "both", "none",
-  "ew", "both", "none", "ns",
-  "both", "none", "ns", "ew",
-];
-
-function getBoardVulnerability(
-  absoluteBoardNumber: number,
-  vulnerabilityMode: string,
-): "none" | "ns" | "ew" | "both" {
-  if (vulnerabilityMode === "all_none") return "none";
-  const idx = (absoluteBoardNumber - 1) % 16;
-  return VULNERABILITY_STANDARD[idx];
-}
 
 /**
  * Find the table number the user is assigned to in a tournament (via their userId → player → tournamentPlayer).
@@ -59,6 +45,7 @@ const submitResultSchema = z.object({
   doubled: z.enum(["none", "doubled", "redoubled"]).default("none"),
   declarer: z.enum(["N", "S", "E", "W"]),
   result: z.number().int().min(-13).max(6),
+  reason: z.string().trim().min(3).max(280).optional(),
 });
 
 const router: IRouter = Router();
@@ -105,7 +92,7 @@ router.post("/tournaments/:id/results", requireAuth, async (req, res) => {
     return;
   }
 
-  const { roundNumber, tableNumber, absoluteBoardNumber, level, suit, doubled, declarer, result } = parsed.data;
+  const { roundNumber, tableNumber, absoluteBoardNumber, level, suit, doubled, declarer, result, reason } = parsed.data;
 
   // Non-organizer participants may only submit for their own table
   if (!isOrganizer && tableNumber !== callerTableNumber) {
@@ -154,7 +141,7 @@ router.post("/tournaments/:id/results", requireAuth, async (req, res) => {
     return;
   }
 
-  const vulnerability = getBoardVulnerability(absoluteBoardNumber, tournament.vulnerabilityMode);
+  const vulnerability = vulnerabilityForBoard(absoluteBoardNumber, tournament.vulnerabilityMode);
   const nsScore = calculateBridgeScore(level, suit, doubled, declarer, result, vulnerability);
   const enteredByTable = !isOrganizer;
 
@@ -173,11 +160,54 @@ router.post("/tournaments/:id/results", requireAuth, async (req, res) => {
 
   let savedResult;
   if (existing.length > 0) {
+    const prev = existing[0];
+    const noChange =
+      prev.level === level &&
+      prev.suit === suit &&
+      prev.doubled === doubled &&
+      prev.declarer === declarer &&
+      prev.result === result;
+
+    if (!noChange && (!reason || reason.trim().length < 3)) {
+      res.status(400).json({
+        error: "Edycja istniejącego wyniku wymaga podania powodu (min. 3 znaki).",
+        code: "REASON_REQUIRED",
+      });
+      return;
+    }
+
     [savedResult] = await db
       .update(boardResultsTable)
       .set({ level, suit, doubled, declarer, result, nsScore, enteredByTable })
-      .where(eq(boardResultsTable.id, existing[0].id))
+      .where(eq(boardResultsTable.id, prev.id))
       .returning();
+
+    if (!noChange) {
+      const labelCandidates = [
+        req.user!.fullName?.trim(),
+        req.user!.username?.trim(),
+        req.user!.email?.trim(),
+      ].filter((s): s is string => !!s && s.length > 0);
+      await db.insert(boardResultChangesTable).values({
+        resultId: prev.id,
+        tournamentId: id,
+        roundNumber,
+        tableNumber,
+        absoluteBoardNumber,
+        changedByUserId: userId,
+        changedByLabel: labelCandidates[0] ?? null,
+        reason: reason!.trim(),
+        oldData: {
+          level: prev.level,
+          suit: prev.suit,
+          doubled: prev.doubled,
+          declarer: prev.declarer,
+          result: prev.result,
+          nsScore: prev.nsScore,
+        },
+        newData: { level, suit, doubled, declarer, result, nsScore },
+      });
+    }
   } else {
     [savedResult] = await db
       .insert(boardResultsTable)
@@ -198,6 +228,64 @@ router.post("/tournaments/:id/results", requireAuth, async (req, res) => {
   }
 
   res.status(200).json(savedResult);
+});
+
+router.get("/tournaments/:id/results/:resultId/history", requireAuth, async (req, res) => {
+  const { id, resultId } = req.params;
+  const userId = req.user!.id;
+
+  const [tournament] = await db
+    .select()
+    .from(tournamentsTable)
+    .where(eq(tournamentsTable.id, id));
+
+  if (!tournament) {
+    res.status(404).json({ error: "Turniej nie znaleziony" });
+    return;
+  }
+
+  // Fetch the underlying result so we can scope access by tableNumber for non-organizers.
+  const [result] = await db
+    .select({ id: boardResultsTable.id, tableNumber: boardResultsTable.tableNumber })
+    .from(boardResultsTable)
+    .where(
+      and(
+        eq(boardResultsTable.id, resultId),
+        eq(boardResultsTable.tournamentId, id),
+      ),
+    );
+
+  if (!result) {
+    res.status(404).json({ error: "Wynik nie znaleziony" });
+    return;
+  }
+
+  const isOrganizer = tournament.organizerId === userId;
+  if (!isOrganizer) {
+    const participantTable = await getParticipantTableNumber(id, userId);
+    if (participantTable === null) {
+      res.status(403).json({ error: "Brak uprawnień do przeglądania historii zmian" });
+      return;
+    }
+    // Participants may only view history for results from their own table.
+    if (participantTable !== result.tableNumber) {
+      res.status(403).json({ error: "Możesz przeglądać tylko historię swojego stołu" });
+      return;
+    }
+  }
+
+  const changes = await db
+    .select()
+    .from(boardResultChangesTable)
+    .where(
+      and(
+        eq(boardResultChangesTable.tournamentId, id),
+        eq(boardResultChangesTable.resultId, resultId),
+      ),
+    )
+    .orderBy(asc(boardResultChangesTable.createdAt));
+
+  res.json({ resultId, changes });
 });
 
 router.get("/tournaments/:id/results", requireAuth, async (req, res) => {

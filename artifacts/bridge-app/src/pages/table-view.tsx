@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRoute, useLocation, Link } from "wouter";
 import {
   useJoinTournament,
@@ -8,11 +8,18 @@ import {
   useGetTournamentResults,
   useGetTournamentStandings,
   useSubmitTournamentResult,
+  useGetResultHistory,
   getJoinTournamentQueryKey,
   getTournamentResultsQueryKey,
   getTournamentStandingsQueryKey,
+  getResultHistoryQueryKey,
 } from "@workspace/api-client-react";
-import type { DealInfo, BoardResult, StandingEntry } from "@workspace/api-client-react";
+import type {
+  DealInfo,
+  BoardResult,
+  StandingEntry,
+  BoardResultChange,
+} from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Users,
@@ -31,6 +38,9 @@ import {
   BarChart3,
   Trophy,
   Medal,
+  History,
+  AlertCircle,
+  ArrowDownToLine,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,14 +70,16 @@ function DealResultEntry({
   existingResult,
   onSaved,
   scoringMode,
+  registerRef,
 }: {
   deal: DealInfo;
   tournamentId: string;
   roundNumber: number;
   tableNumber: number;
   existingResult?: BoardResult;
-  onSaved: () => void;
+  onSaved: (savedBoard: number, savedResultId?: string) => void;
   scoringMode?: string;
+  registerRef?: (boardNumber: number, el: HTMLDivElement | null) => void;
 }) {
   const [editing, setEditing] = useState(!existingResult);
   const [level, setLevel] = useState<number | null>(existingResult?.level ?? null);
@@ -78,8 +90,27 @@ function DealResultEntry({
   const [trickCount, setTrickCount] = useState<number>(
     existingResult ? Math.abs(existingResult.result) : 0,
   );
+  const [reason, setReason] = useState<string>("");
+  const [reasonError, setReasonError] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [showHistory, setShowHistory] = useState<boolean>(false);
 
   const submitMutation = useSubmitTournamentResult();
+
+  const isEditingExisting = !!existingResult && editing;
+
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    registerRef?.(deal.absoluteBoardNumber, wrapperRef.current);
+    return () => registerRef?.(deal.absoluteBoardNumber, null);
+  }, [registerRef, deal.absoluteBoardNumber]);
+
+  // Reset transient state whenever existingResult identity changes (e.g. cancel edit, refetch).
+  useEffect(() => {
+    setReason("");
+    setReasonError(null);
+    setServerError(null);
+  }, [existingResult?.id, editing]);
 
   const vulnerability = deal.vulnerability as Vulnerability;
   const result = made ? trickCount : -trickCount;
@@ -91,8 +122,23 @@ function DealResultEntry({
     ? calculateBridgeScore(level!, suit!, doubled, declarer!, result, vulnerability)
     : null;
 
+  // Detect whether the form actually differs from the saved result (so we only require a reason on real changes).
+  const formDiffersFromExisting =
+    !!existingResult &&
+    (existingResult.level !== level ||
+      existingResult.suit !== suit ||
+      existingResult.doubled !== doubled ||
+      existingResult.declarer !== declarer ||
+      existingResult.result !== result);
+
   const handleSubmit = () => {
     if (!level || !suit || !declarer) return;
+    setServerError(null);
+    setReasonError(null);
+    if (isEditingExisting && formDiffersFromExisting && reason.trim().length < 3) {
+      setReasonError("Podaj powód zmiany (min. 3 znaki).");
+      return;
+    }
     submitMutation.mutate(
       {
         id: tournamentId,
@@ -105,15 +151,39 @@ function DealResultEntry({
           doubled,
           declarer,
           result,
+          ...(isEditingExisting && formDiffersFromExisting ? { reason: reason.trim() } : {}),
         },
       },
       {
-        onSuccess: () => {
+        onSuccess: (saved) => {
           setEditing(false);
-          onSaved();
+          setReason("");
+          // Pass back the result id so the parent can invalidate that result's audit-history query.
+          const savedId = (saved as BoardResult | undefined)?.id ?? existingResult?.id;
+          onSaved(deal.absoluteBoardNumber, savedId);
+        },
+        onError: (err: unknown) => {
+          const apiErr = err as { error?: { error?: string; code?: string } } | undefined;
+          const msg = apiErr?.error?.error ?? "Nie udało się zapisać. Spróbuj ponownie.";
+          setServerError(msg);
         },
       },
     );
+  };
+
+  const handleCancelEdit = () => {
+    setEditing(false);
+    setReason("");
+    setReasonError(null);
+    setServerError(null);
+    if (existingResult) {
+      setLevel(existingResult.level);
+      setSuit(existingResult.suit as Suit);
+      setDoubled(existingResult.doubled as Doubled);
+      setDeclarer(existingResult.declarer as Direction);
+      setMade(existingResult.result >= 0);
+      setTrickCount(Math.abs(existingResult.result));
+    }
   };
 
   const vulColors: Record<string, string> = {
@@ -136,54 +206,75 @@ function DealResultEntry({
     const scoreText = nsScoreLabel(existingResult.nsScore);
 
     return (
-      <div className="bg-secondary/40 rounded-xl border border-white/10 px-4 py-3 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="flex items-center gap-1.5">
-            <CheckCircle2 className="h-4 w-4 text-green-400 shrink-0" />
-            <span className="font-mono text-sm font-bold text-foreground">#{deal.absoluteBoardNumber}</span>
+      <div ref={wrapperRef} className="bg-secondary/40 rounded-xl border border-white/10">
+        <div className="px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex items-center gap-1.5">
+              <CheckCircle2 className="h-4 w-4 text-green-400 shrink-0" />
+              <span className="font-mono text-sm font-bold text-foreground">#{deal.absoluteBoardNumber}</span>
+            </div>
+            <span className="font-mono font-bold text-primary text-sm">{label}</span>
+            <span className="text-xs text-muted-foreground">{resultText}</span>
+            <span className={`text-xs font-bold ${existingResult.nsScore >= 0 ? "text-blue-400" : "text-orange-400"}`}>
+              {scoreText}
+            </span>
+            {scoringMode === "imp_table" && (() => {
+              const imp = calculateTableImps(existingResult.nsScore, -existingResult.nsScore);
+              return (
+                <span className={`text-xs font-mono font-bold px-1.5 py-0.5 rounded ${
+                  imp > 0 ? "bg-blue-500/15 text-blue-300"
+                    : imp < 0 ? "bg-orange-500/15 text-orange-300"
+                    : "bg-secondary text-muted-foreground"
+                }`}>
+                  {impLabel(imp)}
+                </span>
+              );
+            })()}
+            <span className={`text-xs ${vulColors[deal.vulnerability] ?? "text-gray-400"}`}>
+              {deal.vulnerabilityLabel}
+            </span>
           </div>
-          <span className="font-mono font-bold text-primary text-sm">{label}</span>
-          <span className="text-xs text-muted-foreground">{resultText}</span>
-          <span className={`text-xs font-bold ${existingResult.nsScore >= 0 ? "text-blue-400" : "text-orange-400"}`}>
-            {scoreText}
-          </span>
-          {scoringMode === "imp_table" && (() => {
-            const imp = calculateTableImps(existingResult.nsScore, -existingResult.nsScore);
-            return (
-              <span className={`text-xs font-mono font-bold px-1.5 py-0.5 rounded ${
-                imp > 0 ? "bg-blue-500/15 text-blue-300"
-                  : imp < 0 ? "bg-orange-500/15 text-orange-300"
-                  : "bg-secondary text-muted-foreground"
-              }`}>
-                {impLabel(imp)}
-              </span>
-            );
-          })()}
-          <span className={`text-xs ${vulColors[deal.vulnerability] ?? "text-gray-400"}`}>
-            {deal.vulnerabilityLabel}
-          </span>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              onClick={() => setShowHistory((v) => !v)}
+              className={`p-1 rounded transition-colors ${
+                showHistory ? "text-primary" : "text-muted-foreground hover:text-foreground"
+              }`}
+              title="Historia zmian"
+            >
+              <History className="h-3.5 w-3.5" />
+            </button>
+            <button
+              onClick={() => setEditing(true)}
+              className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded"
+              title="Popraw wynik"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
-        <button
-          onClick={() => setEditing(true)}
-          className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded shrink-0"
-          title="Popraw wynik"
-        >
-          <Pencil className="h-3.5 w-3.5" />
-        </button>
+        {showHistory && (
+          <ResultHistoryPanel tournamentId={tournamentId} resultId={existingResult.id} />
+        )}
       </div>
     );
   }
 
   return (
-    <div className="bg-secondary/30 rounded-xl border border-primary/20 p-4 space-y-4">
+    <div ref={wrapperRef} className="bg-secondary/30 rounded-xl border border-primary/20 p-4 space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span className="font-mono font-bold text-primary text-sm">#{deal.absoluteBoardNumber}</span>
           <span className="text-xs text-muted-foreground">Rozdaje: <span className="font-bold text-foreground">{deal.dealer}</span></span>
           <span className={`text-xs ${vulColors[deal.vulnerability] ?? "text-gray-400"}`}>{deal.vulnerabilityLabel}</span>
+          {isEditingExisting && (
+            <span className="text-xs px-2 py-0.5 rounded bg-yellow-500/15 text-yellow-300 border border-yellow-500/30">
+              Edycja
+            </span>
+          )}
         </div>
         {existingResult && (
-          <button onClick={() => setEditing(false)} className="text-muted-foreground hover:text-foreground p-1">
+          <button onClick={handleCancelEdit} className="text-muted-foreground hover:text-foreground p-1" title="Anuluj">
             <ChevronUp className="h-4 w-4" />
           </button>
         )}
@@ -339,8 +430,27 @@ function DealResultEntry({
         </div>
       </div>
 
+      {isEditingExisting && formDiffersFromExisting && (
+        <div className="pt-3 border-t border-white/10 space-y-1.5">
+          <label className="text-xs font-medium uppercase tracking-wider text-yellow-300 flex items-center gap-1.5">
+            <AlertCircle className="h-3.5 w-3.5" />
+            Powód zmiany (wymagany)
+          </label>
+          <Input
+            value={reason}
+            onChange={(e) => {
+              setReason(e.target.value);
+              if (reasonError) setReasonError(null);
+            }}
+            placeholder="np. zła deklaracja, błąd przy wpisywaniu, korekta sędziowska"
+            maxLength={280}
+            error={reasonError ?? undefined}
+          />
+        </div>
+      )}
+
       {canPreview && (
-        <div className="flex items-center justify-between pt-2 border-t border-white/10">
+        <div className="flex items-center justify-between pt-2 border-t border-white/10 gap-3">
           <div className="flex items-center gap-3 flex-wrap">
             <span className="font-mono text-primary font-bold text-sm">
               {contractLabel(level!, suit!, doubled, declarer!)}
@@ -349,20 +459,89 @@ function DealResultEntry({
               {nsScoreLabel(previewScore!)}
             </span>
           </div>
-          <Button
-            size="sm"
-            onClick={handleSubmit}
-            isLoading={submitMutation.isPending}
-            disabled={!canPreview}
-          >
-            Zapisz
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            {existingResult && (
+              <Button size="sm" variant="ghost" onClick={handleCancelEdit} disabled={submitMutation.isPending}>
+                Anuluj
+              </Button>
+            )}
+            <Button
+              size="sm"
+              onClick={handleSubmit}
+              isLoading={submitMutation.isPending}
+              disabled={!canPreview || (isEditingExisting && !formDiffersFromExisting)}
+            >
+              Zapisz
+            </Button>
+          </div>
         </div>
       )}
 
-      {submitMutation.isError && (
-        <p className="text-xs text-destructive">Błąd zapisu. Spróbuj ponownie.</p>
+      {serverError && (
+        <p className="text-xs text-destructive flex items-center gap-1.5">
+          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+          {serverError}
+        </p>
       )}
+    </div>
+  );
+}
+
+function ResultHistoryPanel({ tournamentId, resultId }: { tournamentId: string; resultId: string }) {
+  const { data, isLoading, isError } = useGetResultHistory(tournamentId, resultId);
+
+  if (isLoading) {
+    return (
+      <div className="border-t border-white/10 px-4 py-3 text-xs text-muted-foreground">
+        Ładuję historię…
+      </div>
+    );
+  }
+  if (isError) {
+    return (
+      <div className="border-t border-white/10 px-4 py-3 text-xs text-destructive">
+        Nie udało się pobrać historii.
+      </div>
+    );
+  }
+  const changes = data?.changes ?? [];
+  if (changes.length === 0) {
+    return (
+      <div className="border-t border-white/10 px-4 py-3 text-xs text-muted-foreground italic">
+        Brak zmian — wynik wpisany raz, bez korekt.
+      </div>
+    );
+  }
+  const fmt = (c: BoardResultChange["oldData"]) => {
+    const trick = c.result >= 0
+      ? c.result === 0 ? "dokł." : `+${c.result}`
+      : `${c.result}`;
+    const dbl = c.doubled === "doubled" ? "X" : c.doubled === "redoubled" ? "XX" : "";
+    return `${c.level}${c.suit}${dbl} ${c.declarer} ${trick} (NS ${nsScoreLabel(c.nsScore)})`;
+  };
+  return (
+    <div className="border-t border-white/10 px-4 py-3 space-y-2">
+      <div className="text-xs uppercase tracking-wider text-muted-foreground font-medium">
+        Historia zmian ({changes.length})
+      </div>
+      <ul className="space-y-2">
+        {changes.map((ch: BoardResultChange) => (
+          <li key={ch.id} className="bg-secondary/40 rounded-lg p-2.5 border border-white/5 text-xs space-y-1">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="font-medium text-foreground">{ch.changedByLabel ?? "Użytkownik"}</span>
+              <span className="text-muted-foreground">
+                {new Date(ch.createdAt).toLocaleString("pl-PL", { dateStyle: "short", timeStyle: "short" })}
+              </span>
+            </div>
+            <div className="text-muted-foreground italic">„{ch.reason}"</div>
+            <div className="font-mono text-[11px]">
+              <span className="text-orange-400 line-through opacity-80">{fmt(ch.oldData)}</span>
+              <span className="text-muted-foreground mx-1.5">→</span>
+              <span className="text-blue-400">{fmt(ch.newData)}</span>
+            </div>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -451,11 +630,80 @@ function RoundInfoPanel({
   onResultSaved: () => void;
   scoringMode?: string;
 }) {
+  const queryClient = useQueryClient();
   const { data: roundsData } = useGetTournamentRounds(tournamentId);
   const round = roundsData?.rounds.find((r) => r.roundNumber === currentRound);
   const isIndividual = roundsData?.format === "individual";
 
   const [expandedScoring, setExpandedScoring] = useState<Set<number>>(new Set());
+  const [tapeNotice, setTapeNotice] = useState<{ table: number; nextBoard: number } | null>(null);
+  // Refs map: tableNumber -> boardNumber -> element. Used for tryb taśmowy auto-scroll.
+  const dealRefs = useRef<Map<number, Map<number, HTMLDivElement | null>>>(new Map());
+
+  const registerDealRef = (tableNumber: number) => (boardNumber: number, el: HTMLDivElement | null) => {
+    let inner = dealRefs.current.get(tableNumber);
+    if (!inner) {
+      inner = new Map();
+      dealRefs.current.set(tableNumber, inner);
+    }
+    if (el === null) inner.delete(boardNumber);
+    else inner.set(boardNumber, el);
+  };
+
+  const handleSavedAdvance = (tableNumber: number) => async (savedBoard: number, savedResultId?: string) => {
+    onResultSaved();
+    // Also invalidate this result's audit history so the panel reflects the just-written change.
+    if (savedResultId) {
+      await queryClient.invalidateQueries({
+        queryKey: getResultHistoryQueryKey(tournamentId, savedResultId),
+      });
+    }
+    if (!round) return;
+    const tableData = round.tables.find((tt) => tt.tableNumber === tableNumber);
+    if (!tableData) return;
+    // Refetch the latest results so we don't rely on the stale `results` prop captured in this closure
+    // (other devices may have entered scores in the meantime).
+    let freshResults: BoardResult[] = results;
+    try {
+      const fresh = await queryClient.fetchQuery<{ results: BoardResult[] }>({
+        queryKey: getTournamentResultsQueryKey(tournamentId),
+      });
+      if (fresh?.results) freshResults = fresh.results;
+    } catch {
+      // Fall back to stale results if refetch fails — better to scroll than to do nothing.
+    }
+    const filledSet = new Set<number>(
+      freshResults
+        .filter((r) => r.roundNumber === currentRound && r.tableNumber === tableNumber)
+        .map((r) => r.absoluteBoardNumber),
+    );
+    filledSet.add(savedBoard);
+    // Search forward first; if nothing remains forward, wrap to the start.
+    const ordered = [...tableData.deals].sort((a, b) => a.absoluteBoardNumber - b.absoluteBoardNumber);
+    const forward = ordered.find((d) => d.absoluteBoardNumber > savedBoard && !filledSet.has(d.absoluteBoardNumber));
+    const wrap = forward ?? ordered.find((d) => !filledSet.has(d.absoluteBoardNumber));
+    if (!wrap) {
+      setTapeNotice(null);
+      return;
+    }
+    setTapeNotice({ table: tableNumber, nextBoard: wrap.absoluteBoardNumber });
+    // Wait two frames so the freshly-saved deal collapses and the next form mounts before we scroll.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const el = dealRefs.current.get(tableNumber)?.get(wrap.absoluteBoardNumber);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      });
+    });
+  };
+
+  // Clear the tape notice after a few seconds so it doesn't linger.
+  useEffect(() => {
+    if (!tapeNotice) return;
+    const t = window.setTimeout(() => setTapeNotice(null), 3500);
+    return () => window.clearTimeout(t);
+  }, [tapeNotice]);
 
   if (!roundsData || !round) return null;
 
@@ -589,11 +837,24 @@ function RoundInfoPanel({
                           roundNumber={currentRound}
                           tableNumber={t.tableNumber}
                           existingResult={existingResult}
-                          onSaved={onResultSaved}
+                          onSaved={handleSavedAdvance(t.tableNumber)}
                           scoringMode={scoringMode}
+                          registerRef={registerDealRef(t.tableNumber)}
                         />
                       );
                     })}
+                    {tapeNotice && tapeNotice.table === t.tableNumber && (
+                      <div className="flex items-center gap-2 text-xs text-primary bg-primary/10 border border-primary/30 rounded-lg px-3 py-2 animate-pulse">
+                        <ArrowDownToLine className="h-3.5 w-3.5" />
+                        Przewijam do rozdania #{tapeNotice.nextBoard}…
+                      </div>
+                    )}
+                    {entered === total && (
+                      <div className="flex items-center gap-2 text-xs text-green-300 bg-green-500/10 border border-green-500/30 rounded-lg px-3 py-2">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Wszystkie {total} rozdań przy tym stole jest wpisanych. Czekajcie na zakończenie rundy.
+                      </div>
+                    )}
                   </>
                 ) : (
                   <div className="flex flex-wrap gap-2">

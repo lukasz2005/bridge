@@ -149,7 +149,7 @@ export interface CreateTournamentRequest {
   roundCount: number;
   dealsPerRound: number;
   scoringMode: string;
-  vulnerabilityMode?: "standard" | "all_none";
+  vulnerabilityMode?: "standard" | "all_none" | "ns_first" | "ew_first" | "both_first";
 }
 
 export interface UpdateTournamentStatusRequest {
@@ -205,6 +205,36 @@ export interface SubmitResultRequest {
   doubled: "none" | "doubled" | "redoubled";
   declarer: "N" | "S" | "E" | "W";
   result: number;
+  reason?: string;
+}
+
+export interface BoardResultChangePayload {
+  level: number;
+  suit: "C" | "D" | "H" | "S" | "NT";
+  doubled: "none" | "doubled" | "redoubled";
+  declarer: "N" | "S" | "E" | "W";
+  result: number;
+  nsScore: number;
+}
+
+export interface BoardResultChange {
+  id: string;
+  resultId: string;
+  tournamentId: string;
+  roundNumber: number;
+  tableNumber: number;
+  absoluteBoardNumber: number;
+  changedByUserId: string;
+  changedByLabel: string | null;
+  reason: string;
+  oldData: BoardResultChangePayload;
+  newData: BoardResultChangePayload;
+  createdAt: string;
+}
+
+export interface ResultHistoryResponse {
+  resultId: string;
+  changes: BoardResultChange[];
 }
 
 export interface BoardResult {

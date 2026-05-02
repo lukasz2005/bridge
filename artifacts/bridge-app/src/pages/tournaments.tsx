@@ -23,7 +23,13 @@ const createTournamentSchema = z.object({
   roundCount: z.coerce.number().int().min(1).max(30),
   dealsPerRound: z.coerce.number().int().min(1).max(16),
   scoringMode: z.literal("imp_table"),
-  vulnerabilityMode: z.enum(["standard", "all_none"]),
+  vulnerabilityMode: z.enum([
+    "standard",
+    "all_none",
+    "ns_first",
+    "ew_first",
+    "both_first",
+  ]),
 });
 
 type CreateTournamentForm = z.infer<typeof createTournamentSchema>;
@@ -190,15 +196,21 @@ export default function Tournaments() {
             </div>
 
             <div>
-              <label className="text-sm font-medium text-foreground mb-1.5 block">Podatność na zaliczkę</label>
+              <label className="text-sm font-medium text-foreground mb-1.5 block">Schemat podatności</label>
               <Select
                 {...form.register("vulnerabilityMode")}
                 options={[
-                  { label: "Standardowy cykl (wg BBO/WBF)", value: "standard" },
-                  { label: "Wszystkie rozdania bez podatności", value: "all_none" },
+                  { label: "Standardowy cykl WBF (#1: obie po)", value: "standard" },
+                  { label: "Bez podatności (wszystkie rozdania)", value: "all_none" },
+                  { label: "NS przed od pierwszego rozdania", value: "ns_first" },
+                  { label: "EW przed od pierwszego rozdania", value: "ew_first" },
+                  { label: "Obie przed od pierwszego rozdania", value: "both_first" },
                 ]}
                 error={form.formState.errors.vulnerabilityMode?.message}
               />
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                Cykl 16 rozdań WBF, przesunięty tak, aby pierwsze rozdanie miało wybraną podatność.
+              </p>
             </div>
           </div>
 

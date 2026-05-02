@@ -15,7 +15,11 @@ export const tournamentsTable = pgTable("tournaments", {
   roundCount: integer("round_count").notNull(),
   dealsPerRound: integer("deals_per_round").notNull().default(4),
   scoringMode: varchar("scoring_mode", { enum: ["imp_table", "matchpoints"] }).notNull().default("imp_table"),
-  vulnerabilityMode: varchar("vulnerability_mode", { enum: ["standard", "all_none", "manual"] }).notNull().default("standard"),
+  vulnerabilityMode: varchar("vulnerability_mode", {
+    enum: ["standard", "all_none", "ns_first", "ew_first", "both_first", "manual"],
+  })
+    .notNull()
+    .default("standard"),
   customVulnerabilityMap: jsonb("custom_vulnerability_map").$type<VulnerabilityMap>().default({}).notNull(),
   joinCode: varchar("join_code").unique().notNull(),
   organizerId: varchar("organizer_id").notNull(),
@@ -69,7 +73,10 @@ export const createTournamentSchema = z.object({
   roundCount: z.number().int().min(1).max(30),
   dealsPerRound: z.number().int().min(1).max(16),
   scoringMode: z.enum(["imp_table", "matchpoints"]),
-  vulnerabilityMode: z.enum(["standard", "all_none", "manual"]).optional().default("standard"),
+  vulnerabilityMode: z
+    .enum(["standard", "all_none", "ns_first", "ew_first", "both_first", "manual"])
+    .optional()
+    .default("standard"),
 });
 
 export const boardResultsTable = pgTable(
@@ -100,8 +107,24 @@ export const boardResultsTable = pgTable(
   ],
 );
 
+export const boardResultChangesTable = pgTable("board_result_changes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  resultId: varchar("result_id").notNull(),
+  tournamentId: varchar("tournament_id").notNull(),
+  roundNumber: integer("round_number").notNull(),
+  tableNumber: integer("table_number").notNull(),
+  absoluteBoardNumber: integer("absolute_board_number").notNull(),
+  changedByUserId: varchar("changed_by_user_id").notNull(),
+  changedByLabel: varchar("changed_by_label"),
+  reason: varchar("reason").notNull(),
+  oldData: jsonb("old_data").notNull(),
+  newData: jsonb("new_data").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type Tournament = typeof tournamentsTable.$inferSelect;
 export type TournamentPlayer = typeof tournamentPlayersTable.$inferSelect;
 export type TournamentRound = typeof tournamentRoundsTable.$inferSelect;
 export type RoundTableAssignment = typeof roundTableAssignmentsTable.$inferSelect;
 export type BoardResult = typeof boardResultsTable.$inferSelect;
+export type BoardResultChange = typeof boardResultChangesTable.$inferSelect;

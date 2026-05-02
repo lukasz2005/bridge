@@ -34,16 +34,42 @@ const VULNERABILITY_STANDARD: Array<"none" | "ns" | "ew" | "both"> = [
 
 const DEALERS: Array<"N" | "E" | "S" | "W"> = ["N", "E", "S", "W"];
 
+/**
+ * Vulnerability schemes:
+ * - standard:   the WBF/BBO 16-deal cycle (none, ns, ew, both, ...)
+ * - all_none:   every board is "obie po"
+ * - ns_first:   shift the standard cycle so board #1 is "NS przed"
+ * - ew_first:   shift the standard cycle so board #1 is "EW przed"
+ * - both_first: shift the standard cycle so board #1 is "Obie przed"
+ */
+function vulnerabilityForBoard(
+  absoluteBoardNumber: number,
+  vulnerabilityMode: string,
+): "none" | "ns" | "ew" | "both" {
+  if (vulnerabilityMode === "all_none") return "none";
+  const offset =
+    vulnerabilityMode === "ns_first"
+      ? 1
+      : vulnerabilityMode === "ew_first"
+        ? 2
+        : vulnerabilityMode === "both_first"
+          ? 3
+          : 0;
+  const idx = (absoluteBoardNumber - 1 + offset) % 16;
+  return VULNERABILITY_STANDARD[idx];
+}
+
 function getDealInfo(absoluteBoardNumber: number, vulnerabilityMode: string) {
-  const idx = (absoluteBoardNumber - 1) % 16;
   const dealerIdx = (absoluteBoardNumber - 1) % 4;
-  const vulnerability = vulnerabilityMode === "all_none" ? "none" : VULNERABILITY_STANDARD[idx];
+  const vulnerability = vulnerabilityForBoard(absoluteBoardNumber, vulnerabilityMode);
   return {
     absoluteBoardNumber,
     dealer: DEALERS[dealerIdx],
     vulnerability,
   };
 }
+
+export { vulnerabilityForBoard };
 
 function vulnerabilityLabel(v: string): string {
   if (v === "none") return "Obie po";
@@ -679,10 +705,8 @@ router.get("/tournaments/:id/rounds", requireAuth, async (req, res) => {
       const deals = [];
       for (let d = 1; d <= tournament.dealsPerRound; d++) {
         const absoluteBoard = (dbRound.roundNumber - 1) * tournament.dealsPerRound + d;
-        const idx = (absoluteBoard - 1) % 16;
         const dealerIdx = (absoluteBoard - 1) % 4;
-        const vulnerability =
-          tournament.vulnerabilityMode === "all_none" ? "none" : VULNERABILITY_STANDARD[idx];
+        const vulnerability = vulnerabilityForBoard(absoluteBoard, tournament.vulnerabilityMode);
         deals.push({
           dealNumber: d,
           absoluteBoardNumber: absoluteBoard,
