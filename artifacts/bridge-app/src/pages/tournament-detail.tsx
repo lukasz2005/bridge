@@ -40,6 +40,8 @@ import {
   CheckCircle2,
   BarChart3,
   Medal,
+  Shuffle,
+  MapPin,
 } from "lucide-react";
 import { Link } from "wouter";
 import { useForm } from "react-hook-form";
@@ -316,6 +318,9 @@ export default function TournamentDetail() {
   const { user } = useAuth();
   const { t: tr } = useI18n();
   const [viewingRound, setViewingRound] = useState<number>(1);
+  const [assigningPlayer, setAssigningPlayer] = useState<{ playerId: string; name: string } | null>(null);
+  const [assignTable, setAssignTable] = useState<string>("");
+  const [assignSide, setAssignSide] = useState<string>("");
 
   useEffect(() => {
     if (tournament?.tableNames) {
@@ -459,6 +464,52 @@ export default function TournamentDetail() {
         },
       );
     }
+  };
+
+  const handleAutoAssign = () => {
+    if (!tournament) return;
+    const players = [...tournament.players];
+    const tableNums = Array.from({ length: tournament.tableCount }, (_, i) => i + 1);
+
+    // Build a seat map: for each table+side track how many are filled
+    const seatsFilled: Record<string, number> = {};
+    for (const tn of tableNums) {
+      seatsFilled[`${tn}-NS`] = players.filter((p) => p.tableNumber === tn && p.side === "NS").length;
+      seatsFilled[`${tn}-EW`] = players.filter((p) => p.tableNumber === tn && p.side === "EW").length;
+    }
+
+    // Find empty seats in order: table 1 NS, table 1 EW, table 2 NS, …
+    const emptySeats: Array<{ table: number; side: string }> = [];
+    for (const tn of tableNums) {
+      for (const side of ["NS", "EW"]) {
+        const slots = 2 - (seatsFilled[`${tn}-${side}`] ?? 0);
+        for (let s = 0; s < slots; s++) emptySeats.push({ table: tn, side });
+      }
+    }
+
+    const unassigned = players.filter((p) => p.tableNumber == null);
+    const toAssign = unassigned.slice(0, emptySeats.length);
+
+    if (toAssign.length === 0) {
+      toast({ title: "Brak graczy do przypisania" });
+      return;
+    }
+
+    toAssign.forEach((tp, i) => {
+      const seat = emptySeats[i];
+      updatePlayerMutation.mutate(
+        { id, playerId: tp.playerId, data: { tableNumber: seat.table, side: seat.side } },
+        {
+          onSuccess: () => {
+            if (i === toAssign.length - 1) {
+              queryClient.invalidateQueries({ queryKey: getGetTournamentQueryKey(id) });
+              toast({ title: `Przypisano ${toAssign.length} graczy automatycznie` });
+            }
+          },
+          onError: () => toast({ title: "Błąd auto-przypisania", variant: "destructive" }),
+        },
+      );
+    });
   };
 
   const handleDeleteTournament = () => {
@@ -797,10 +848,27 @@ export default function TournamentDetail() {
 
               {unassignedPlayers.length > 0 && (
                 <div>
-                  <h3 className="text-lg font-semibold text-muted-foreground mb-3 flex items-center gap-2">
-                    <Users className="h-4 w-4" />
-                    Bez przypisania ({unassignedPlayers.length})
-                  </h3>
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-lg font-semibold text-amber-400 flex items-center gap-2">
+                      <Users className="h-4 w-4" />
+                      Bez przypisania ({unassignedPlayers.length})
+                    </h3>
+                    {isDraft && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleAutoAssign}
+                        isLoading={updatePlayerMutation.isPending}
+                      >
+                        <Shuffle className="h-4 w-4 mr-2" />
+                        Auto-rozsadź
+                      </Button>
+                    )}
+                  </div>
+                  <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-2 text-xs text-amber-300 mb-3 flex items-center gap-2">
+                    <MapPin className="h-3.5 w-3.5 shrink-0" />
+                    Kliknij <strong>„Przypisz"</strong> przy graczu, aby wybrać stół i stronę — lub użyj <strong>„Auto-rozsadź"</strong>, by system zrobił to za Ciebie.
+                  </div>
                   <div className="glass-panel rounded-2xl overflow-hidden border border-white/10">
                     <div className="divide-y divide-white/5">
                       {unassignedPlayers.map((tp) => (
@@ -809,11 +877,26 @@ export default function TournamentDetail() {
                             <div className="font-medium text-foreground text-sm">{tp.player?.fullName}</div>
                             {tp.player?.nickname && <div className="text-xs text-muted-foreground">{tp.player.nickname}</div>}
                           </div>
-                          {isDraft && (
-                            <button onClick={() => handleRemovePlayer(tp.playerId)} className="text-muted-foreground hover:text-destructive transition-colors p-1 rounded" title="Usuń z turnieju">
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          )}
+                          <div className="flex items-center gap-2">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-primary border border-primary/30 hover:bg-primary/10 h-7 px-3 text-xs"
+                              onClick={() => {
+                                setAssigningPlayer({ playerId: tp.playerId, name: tp.player?.fullName ?? "" });
+                                setAssignTable("");
+                                setAssignSide("");
+                              }}
+                            >
+                              <MapPin className="h-3 w-3 mr-1" />
+                              Przypisz
+                            </Button>
+                            {isDraft && (
+                              <button onClick={() => handleRemovePlayer(tp.playerId)} className="text-muted-foreground hover:text-destructive transition-colors p-1 rounded" title="Usuń z turnieju">
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            )}
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -1218,6 +1301,86 @@ export default function TournamentDetail() {
             </Button>
           </div>
         </form>
+      </Dialog>
+
+      {/* Assign player to table dialog */}
+      <Dialog
+        isOpen={!!assigningPlayer}
+        onClose={() => setAssigningPlayer(null)}
+        title={`Przypisz gracza do stołu`}
+        description={assigningPlayer?.name ?? ""}
+      >
+        {assigningPlayer && tournament && (() => {
+          const atTable = assignTable ? tournament.players.filter((p) => p.tableNumber === Number(assignTable)) : [];
+          const atSide = assignSide ? atTable.filter((p) => p.side === assignSide) : [];
+          const tblFull = atTable.length >= 4;
+          const sideFull = !!assignSide && atSide.length >= 2;
+          return (
+            <div className="space-y-5 mt-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium text-foreground mb-1.5 block">Stół</label>
+                  <select
+                    value={assignTable}
+                    onChange={(e) => { setAssignTable(e.target.value); setAssignSide(""); }}
+                    className="w-full rounded-xl bg-secondary/60 border border-white/10 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                  >
+                    <option value="">— wybierz —</option>
+                    {tables.map((n) => {
+                      const seated = tournament.players.filter((p) => p.tableNumber === n).length;
+                      return (
+                        <option key={n} value={n} disabled={seated >= 4}>
+                          {getTableName(n)} ({seated}/4)
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-foreground mb-1.5 block">Strona</label>
+                  <select
+                    value={assignSide}
+                    onChange={(e) => setAssignSide(e.target.value)}
+                    disabled={!assignTable || tblFull}
+                    className="w-full rounded-xl bg-secondary/60 border border-white/10 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 disabled:opacity-40"
+                  >
+                    <option value="">— wybierz —</option>
+                    {["NS", "EW"].map((s) => {
+                      const cnt = assignTable ? tournament.players.filter((p) => p.tableNumber === Number(assignTable) && p.side === s).length : 0;
+                      return (
+                        <option key={s} value={s} disabled={cnt >= 2}>
+                          {s} ({cnt}/2)
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              </div>
+
+              {assignTable && tblFull && (
+                <p className="text-xs text-destructive">Ten stół jest pełny (4/4). Wybierz inny.</p>
+              )}
+              {assignTable && assignSide && sideFull && (
+                <p className="text-xs text-destructive">Strona {assignSide} jest już pełna (2/2). Wybierz drugą stronę.</p>
+              )}
+
+              <div className="flex justify-end gap-3 pt-2">
+                <Button type="button" variant="ghost" onClick={() => setAssigningPlayer(null)}>Anuluj</Button>
+                <Button
+                  disabled={!assignTable || !assignSide || tblFull || sideFull}
+                  isLoading={updatePlayerMutation.isPending}
+                  onClick={() => {
+                    handleUpdateAssignment(assigningPlayer.playerId, Number(assignTable), assignSide);
+                    setAssigningPlayer(null);
+                  }}
+                >
+                  <Check className="h-4 w-4 mr-2" />
+                  Zapisz miejsce
+                </Button>
+              </div>
+            </div>
+          );
+        })()}
       </Dialog>
     </MainLayout>
   );
