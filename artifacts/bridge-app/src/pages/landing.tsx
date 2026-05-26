@@ -97,10 +97,6 @@ export default function Landing() {
             <h1 className="text-gradient font-display text-6xl sm:text-7xl font-extrabold tracking-tight">
               Brydż<span className="text-gradient-primary">Turniej</span>
             </h1>
-            <p className="mx-auto max-w-2xl text-lg sm:text-xl text-muted-foreground font-light leading-relaxed">
-              Profesjonalny system do zarządzania domowymi i klubowymi turniejami brydżowymi.
-              Twórz pary, przypisuj stoły i ciesz się płynną rozgrywką.
-            </p>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-8">
