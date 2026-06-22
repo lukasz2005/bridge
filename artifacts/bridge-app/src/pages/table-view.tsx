@@ -49,6 +49,7 @@ import {
   calculateBridgeScore,
   contractLabel,
   nsScoreLabel,
+  computeRubberGameState,
 } from "@/utils/bridgeScoring";
 import type { Suit, Doubled, Direction, Vulnerability } from "@/utils/bridgeScoring";
 
@@ -813,6 +814,36 @@ function RoundInfoPanel({
                 {showScoring ? (
                   <>
                     <div className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-2">Wpisywanie wyników</div>
+                    {scoringMode === "rubber" && (() => {
+                      const allTableResults = results
+                        .filter((r) => r.tableNumber === t.tableNumber)
+                        .sort((a, b) => a.absoluteBoardNumber - b.absoluteBoardNumber);
+                      const belowLineScores = allTableResults.map((r) => (r as BoardResult & { nsBelowLine?: number }).nsBelowLine ?? 0);
+                      const rubberState = computeRubberGameState(belowLineScores);
+                      const vulLabels: Record<string, string> = { none: "Obie po", ns: "NS przed", ew: "EW przed", both: "Obie przed" };
+                      const gamesDots = (n: number) => "●".repeat(n) + "○".repeat(1 - n);
+                      return (
+                        <div className="flex flex-wrap gap-3 items-center bg-amber-500/10 border border-amber-500/20 rounded-xl px-4 py-3 mb-1">
+                          <span className="text-xs font-bold uppercase tracking-wider text-amber-400">Stan robra</span>
+                          <div className="flex items-center gap-2 text-sm">
+                            <span className="text-blue-400 font-semibold">NS</span>
+                            <span className="font-mono text-foreground">{rubberState.nsPartScore}</span>
+                            <span className="text-xs text-muted-foreground">pkt</span>
+                            <span className="text-blue-300 text-xs">{gamesDots(rubberState.nsGames)}</span>
+                          </div>
+                          <span className="text-muted-foreground text-xs">vs</span>
+                          <div className="flex items-center gap-2 text-sm">
+                            <span className="text-orange-400 font-semibold">EW</span>
+                            <span className="font-mono text-foreground">{rubberState.ewPartScore}</span>
+                            <span className="text-xs text-muted-foreground">pkt</span>
+                            <span className="text-orange-300 text-xs">{gamesDots(rubberState.ewGames)}</span>
+                          </div>
+                          <span className="ml-auto text-xs font-medium text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded border border-amber-500/20">
+                            {vulLabels[rubberState.vulnerability] ?? "Obie po"}
+                          </span>
+                        </div>
+                      );
+                    })()}
                     {t.deals.map((d) => {
                       const existingResult = tableResults.find((r) => r.absoluteBoardNumber === d.absoluteBoardNumber);
                       return (
@@ -889,7 +920,7 @@ function TournamentView({ code }: { code: string }) {
 
   const { data: standingsData } = useGetTournamentStandings(tournament?.id ?? "", {
     query: {
-      enabled: !!tournament?.id && tournament.status !== "draft" && tournament.scoringMode === "imp_table",
+      enabled: !!tournament?.id && tournament.status !== "draft" && (tournament.scoringMode === "imp_table" || tournament.scoringMode === "rubber"),
       refetchInterval: tournament?.status === "active" ? 15_000 : false,
     },
   });
@@ -948,6 +979,7 @@ function TournamentView({ code }: { code: string }) {
   const scoringLabel = (s: string) => {
     if (s === "imp_table") return "IMP stołowe";
     if (s === "matchpoints") return "Maxy";
+    if (s === "rubber") return "Robrowy";
     return s;
   };
 
@@ -1150,8 +1182,8 @@ function TournamentView({ code }: { code: string }) {
         </div>
       )}
 
-      {/* Ranking section for IMP tournaments */}
-      {tournament.scoringMode === "imp_table" && tournament.status !== "draft" && (
+      {/* Ranking section for IMP and rubber tournaments */}
+      {(tournament.scoringMode === "imp_table" || tournament.scoringMode === "rubber") && tournament.status !== "draft" && (
         <div className="mt-10">
           <div className="flex items-center gap-3 mb-5">
             <BarChart3 className="h-5 w-5 text-muted-foreground" />

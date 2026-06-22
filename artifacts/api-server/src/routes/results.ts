@@ -9,7 +9,7 @@ import {
 } from "@workspace/db";
 import { eq, and, asc, SQL } from "drizzle-orm";
 import { requireAuth } from "../middlewares/authMiddleware.js";
-import { calculateBridgeScore } from "../utils/bridgeScoring.js";
+import { calculateBridgeScore, calculateRubberBridgeScore, computeRubberGameState } from "../utils/bridgeScoring.js";
 import { vulnerabilityForBoard } from "./tournaments.js";
 import { z } from "zod/v4";
 
@@ -141,9 +141,37 @@ router.post("/tournaments/:id/results", requireAuth, async (req, res) => {
     return;
   }
 
-  const vulnerability = vulnerabilityForBoard(absoluteBoardNumber, tournament.vulnerabilityMode);
-  const nsScore = calculateBridgeScore(level, suit, doubled, declarer, result, vulnerability);
+  let nsScore: number;
+  let nsBelowLine: number | undefined;
   const enteredByTable = !isOrganizer;
+
+  if (tournament.scoringMode === "rubber") {
+    // Compute current game state for this table to determine dynamic vulnerability
+    const prevBoards = await db
+      .select({ nsBelowLine: boardResultsTable.nsBelowLine, absoluteBoardNumber: boardResultsTable.absoluteBoardNumber })
+      .from(boardResultsTable)
+      .where(
+        and(
+          eq(boardResultsTable.tournamentId, id),
+          eq(boardResultsTable.tableNumber, tableNumber),
+        ),
+      )
+      .orderBy(asc(boardResultsTable.absoluteBoardNumber));
+
+    const belowLineScores = prevBoards
+      .filter((b) => b.absoluteBoardNumber !== absoluteBoardNumber)
+      .map((b) => b.nsBelowLine ?? 0);
+
+    const gameState = computeRubberGameState(belowLineScores);
+    const rubberVulnerability = gameState.vulnerability;
+
+    const rubber = calculateRubberBridgeScore(level, suit, doubled, declarer, result, rubberVulnerability);
+    nsScore = rubber.total;
+    nsBelowLine = rubber.belowLine;
+  } else {
+    const vulnerability = vulnerabilityForBoard(absoluteBoardNumber, tournament.vulnerabilityMode);
+    nsScore = calculateBridgeScore(level, suit, doubled, declarer, result, vulnerability);
+  }
 
   const existing = await db
     .select()
@@ -178,7 +206,7 @@ router.post("/tournaments/:id/results", requireAuth, async (req, res) => {
 
     [savedResult] = await db
       .update(boardResultsTable)
-      .set({ level, suit, doubled, declarer, result, nsScore, enteredByTable })
+      .set({ level, suit, doubled, declarer, result, nsScore, nsBelowLine: nsBelowLine ?? null, enteredByTable })
       .where(eq(boardResultsTable.id, prev.id))
       .returning();
 
@@ -222,6 +250,7 @@ router.post("/tournaments/:id/results", requireAuth, async (req, res) => {
         declarer,
         result,
         nsScore,
+        nsBelowLine: nsBelowLine ?? null,
         enteredByTable,
       })
       .returning();

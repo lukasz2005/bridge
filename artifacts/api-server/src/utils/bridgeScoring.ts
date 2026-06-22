@@ -25,12 +25,7 @@ export function convertToImp(diff: number): number {
 }
 
 /**
- * Cross-IMP scoring for pairs tournaments.
- *
- * For each board played at multiple tables in the same round, each table's NS
- * score is compared against every other table's NS score (Cross-IMP).
- * The result is the average of all pairwise IMP comparisons.
- *
+ * Cross-IMP scoring for pairs tournaments (same board played at multiple tables).
  * Returns an array of IMP values (one per table) in the same order as nsScores.
  * Positive = NS perspective advantage, negative = EW perspective advantage.
  */
@@ -51,13 +46,13 @@ export function calculateCrossImps(nsScores: number[]): number[] {
 }
 
 /**
- * Legacy: compare NS score vs EW score at the same table (used in team matches).
- * For pairs tournaments use calculateCrossImps instead.
+ * Table IMP: compare NS score vs EW score at the same table.
+ * Since nsScore is stored from NS perspective, EW score = -nsScore.
+ * Returns from NS perspective: positive = NS wins IMPs.
  */
-export function calculateTableImps(nsScore: number, ewScore: number): number {
-  const diff = nsScore - ewScore;
-  const imp = convertToImp(Math.abs(diff));
-  return diff > 0 ? imp : diff < 0 ? -imp : 0;
+export function calculateTableImps(nsScore: number): number {
+  const imp = convertToImp(Math.abs(nsScore));
+  return nsScore > 0 ? imp : nsScore < 0 ? -imp : 0;
 }
 
 export type Doubled = "none" | "doubled" | "redoubled";
@@ -73,22 +68,9 @@ export function isVulnerable(declarer: Direction, vulnerability: Vulnerability):
 }
 
 /**
- * Calculate bridge score from NS perspective.
+ * Calculate bridge score from NS perspective (duplicate scoring).
  * result: 0 = made exactly, +n = overtricks, -n = undertricks
  * Returns positive if NS gains points, negative if EW gains points.
- *
- * Scoring per Laws of Duplicate Bridge (WBF):
- * - Trick points: C/D = 20/trick, H/S = 30/trick, NT = 40+30*(level-1)
- * - Doubled/redoubled trick points multiplied 2x/4x
- * - Game bonus (contract trick score >= 100): 300 non-vul / 500 vul
- * - Partscore bonus: 50
- * - Small slam: +500 non-vul / +750 vul (additive)
- * - Grand slam: +1000 non-vul / +1500 vul (additive)
- * - Insult: +50 doubled / +100 redoubled
- * - Undertricks undoubled: 50/100 (non-vul/vul) each
- * - Undertricks doubled non-vul: 100, 200, 200, 300, 300, ...
- * - Undertricks doubled vul: 200, 300, 300, ...
- * - Redoubled: same as doubled but ×2
  */
 export function calculateBridgeScore(
   level: number,
@@ -171,4 +153,207 @@ export function calculateBridgeScore(
   }
 
   return nsIsDeclarer ? rawScore : -rawScore;
+}
+
+// ─── Rubber bridge scoring ────────────────────────────────────────────────────
+
+/**
+ * Rubber bridge score per board from NS perspective.
+ * Returns { belowLine, aboveLine, total } where:
+ *   belowLine: trick score counting toward game (positive = NS, negative = EW)
+ *   aboveLine: overtricks, penalties, slam bonuses, insult (positive = NS gains)
+ *   total = belowLine + aboveLine
+ *
+ * Key differences from duplicate:
+ *   - NO game bonus (300/500) — game is tracked cumulatively
+ *   - NO partscore bonus (50)
+ *   - Overtrick values same as duplicate
+ *   - Slam bonuses same as duplicate
+ *   - Penalties same as duplicate (above the line for opponents)
+ */
+export function calculateRubberBridgeScore(
+  level: number,
+  suit: Suit,
+  doubled: Doubled,
+  declarer: Direction,
+  result: number,
+  vulnerability: Vulnerability,
+): { belowLine: number; aboveLine: number; total: number } {
+  const vul = isVulnerable(declarer, vulnerability);
+  const nsIsDeclarer = declarer === "N" || declarer === "S";
+  const made = result >= 0;
+
+  let rawBelow = 0;
+  let rawAbove = 0;
+
+  if (made) {
+    const undoubledTrickScore =
+      suit === "C" || suit === "D"
+        ? level * 20
+        : suit === "H" || suit === "S"
+        ? level * 30
+        : 40 + (level - 1) * 30;
+
+    let contractScore = undoubledTrickScore;
+    if (doubled === "doubled") contractScore *= 2;
+    if (doubled === "redoubled") contractScore *= 4;
+
+    rawBelow = contractScore;
+
+    if (level === 7) {
+      rawAbove += vul ? 1500 : 1000;
+    } else if (level === 6) {
+      rawAbove += vul ? 750 : 500;
+    }
+
+    if (doubled === "doubled") rawAbove += 50;
+    if (doubled === "redoubled") rawAbove += 100;
+
+    if (result > 0) {
+      if (doubled === "none") {
+        const val = suit === "C" || suit === "D" ? 20 : 30;
+        rawAbove += result * val;
+      } else if (doubled === "doubled") {
+        rawAbove += result * (vul ? 200 : 100);
+      } else {
+        rawAbove += result * (vul ? 400 : 200);
+      }
+    }
+  } else {
+    const undertricks = Math.abs(result);
+
+    if (doubled === "none") {
+      rawAbove = -(undertricks * (vul ? 100 : 50));
+    } else if (doubled === "doubled") {
+      let penalty: number;
+      if (vul) {
+        penalty = 200 + Math.max(0, undertricks - 1) * 300;
+      } else {
+        if (undertricks === 1) penalty = 100;
+        else if (undertricks <= 3) penalty = 100 + (undertricks - 1) * 200;
+        else penalty = 100 + 2 * 200 + (undertricks - 3) * 300;
+      }
+      rawAbove = -penalty;
+    } else {
+      let penalty: number;
+      if (vul) {
+        penalty = 400 + Math.max(0, undertricks - 1) * 600;
+      } else {
+        if (undertricks === 1) penalty = 200;
+        else if (undertricks <= 3) penalty = 200 + (undertricks - 1) * 400;
+        else penalty = 200 + 2 * 400 + (undertricks - 3) * 600;
+      }
+      rawAbove = -penalty;
+    }
+  }
+
+  const belowLine = nsIsDeclarer ? rawBelow : -rawBelow;
+  const aboveLine = nsIsDeclarer ? rawAbove : -rawAbove;
+
+  return { belowLine, aboveLine, total: belowLine + aboveLine };
+}
+
+export interface RubberGameState {
+  nsPartScore: number;
+  ewPartScore: number;
+  nsGames: number;
+  ewGames: number;
+  vulnerability: Vulnerability;
+  completedRubbers: number;
+}
+
+/**
+ * Compute current rubber game state from an ordered list of board below-line scores (NS perspective).
+ * nsBelowLine: positive = NS scored below the line, negative = EW scored below the line.
+ */
+export function computeRubberGameState(
+  belowLineScores: number[],
+): RubberGameState {
+  let nsPartScore = 0;
+  let ewPartScore = 0;
+  let nsGames = 0;
+  let ewGames = 0;
+  let completedRubbers = 0;
+
+  for (const below of belowLineScores) {
+    if (below > 0) {
+      nsPartScore += below;
+    } else if (below < 0) {
+      ewPartScore += -below;
+    }
+
+    if (nsPartScore >= 100) {
+      nsGames++;
+      nsPartScore = 0;
+      ewPartScore = 0;
+    } else if (ewPartScore >= 100) {
+      ewGames++;
+      nsPartScore = 0;
+      ewPartScore = 0;
+    }
+
+    if (nsGames === 2 || ewGames === 2) {
+      completedRubbers++;
+      nsGames = 0;
+      ewGames = 0;
+    }
+  }
+
+  let vulnerability: Vulnerability = "none";
+  if (nsGames > 0 && ewGames > 0) vulnerability = "both";
+  else if (nsGames > 0) vulnerability = "ns";
+  else if (ewGames > 0) vulnerability = "ew";
+
+  return { nsPartScore, ewPartScore, nsGames, ewGames, vulnerability, completedRubbers };
+}
+
+/**
+ * Compute total rubber bonus from completed rubbers and remaining in-progress rubber.
+ * Returns bonus from NS perspective (positive = NS gains bonus).
+ */
+export function computeRubberStandings(
+  boards: Array<{ nsBelowLine: number; nsScore: number }>,
+): { nsTotal: number; ewTotal: number } {
+  let nsTotal = boards.reduce((sum, b) => sum + b.nsScore, 0);
+  let ewTotal = -nsTotal;
+
+  let nsPartScore = 0;
+  let ewPartScore = 0;
+  let nsGames = 0;
+  let ewGames = 0;
+
+  for (const board of boards) {
+    const below = board.nsBelowLine;
+    if (below > 0) nsPartScore += below;
+    else if (below < 0) ewPartScore += -below;
+
+    if (nsPartScore >= 100) {
+      nsGames++;
+      nsPartScore = 0;
+      ewPartScore = 0;
+    } else if (ewPartScore >= 100) {
+      ewGames++;
+      nsPartScore = 0;
+      ewPartScore = 0;
+    }
+
+    if (nsGames === 2 || ewGames === 2) {
+      const winner = nsGames === 2 ? "ns" : "ew";
+      const loserGames = winner === "ns" ? ewGames : nsGames;
+      const bonus = loserGames === 0 ? 700 : 500;
+      if (winner === "ns") {
+        nsTotal += bonus;
+        ewTotal -= bonus;
+      } else {
+        ewTotal += bonus;
+        nsTotal -= bonus;
+      }
+      nsGames = 0;
+      ewGames = 0;
+      nsPartScore = 0;
+      ewPartScore = 0;
+    }
+  }
+
+  return { nsTotal, ewTotal };
 }

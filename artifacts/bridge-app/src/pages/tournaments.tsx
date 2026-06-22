@@ -24,7 +24,7 @@ const createTournamentSchema = z.object({
   tableCount: z.coerce.number().int().min(1).max(20),
   roundCount: z.coerce.number().int().min(1).max(30),
   dealsPerRound: z.coerce.number().int().min(1).max(16),
-  scoringMode: z.literal("imp_table"),
+  scoringMode: z.enum(["imp_table", "rubber"]),
   vulnerabilityMode: z.enum([
     "standard",
     "all_none",
@@ -59,6 +59,7 @@ export default function Tournaments() {
   });
 
   const watchedFormat = form.watch("format");
+  const watchedScoring = form.watch("scoringMode");
 
   const onSubmit = (data: CreateTournamentForm) => {
     createMutation.mutate(
@@ -263,22 +264,42 @@ export default function Tournaments() {
             </div>
 
             <div>
-              <label className="text-sm font-medium text-foreground mb-1.5 block">Schemat podatności</label>
+              <label className="text-sm font-medium text-foreground mb-1.5 block">Sposób liczenia punktów</label>
               <Select
-                {...form.register("vulnerabilityMode")}
+                {...form.register("scoringMode")}
                 options={[
-                  { label: "Standardowy cykl WBF (#1: obie po)", value: "standard" },
-                  { label: "Bez podatności (wszystkie rozdania)", value: "all_none" },
-                  { label: "NS przed od pierwszego rozdania", value: "ns_first" },
-                  { label: "EW przed od pierwszego rozdania", value: "ew_first" },
-                  { label: "Obie przed od pierwszego rozdania", value: "both_first" },
+                  { label: "IMP stołowy — NS kontra EW przy tym samym stole", value: "imp_table" },
+                  { label: "Robrowy — klasyczne punkty, gramy robra", value: "rubber" },
                 ]}
-                error={form.formState.errors.vulnerabilityMode?.message}
+                error={form.formState.errors.scoringMode?.message}
               />
-              <p className="mt-1.5 text-xs text-muted-foreground">
-                Cykl 16 rozdań WBF, przesunięty tak, aby pierwsze rozdanie miało wybraną podatność.
-              </p>
             </div>
+
+            {watchedScoring !== "rubber" && (
+              <div>
+                <label className="text-sm font-medium text-foreground mb-1.5 block">Schemat podatności</label>
+                <Select
+                  {...form.register("vulnerabilityMode")}
+                  options={[
+                    { label: "Standardowy cykl WBF (#1: obie po)", value: "standard" },
+                    { label: "Bez podatności (wszystkie rozdania)", value: "all_none" },
+                    { label: "NS przed od pierwszego rozdania", value: "ns_first" },
+                    { label: "EW przed od pierwszego rozdania", value: "ew_first" },
+                    { label: "Obie przed od pierwszego rozdania", value: "both_first" },
+                  ]}
+                  error={form.formState.errors.vulnerabilityMode?.message}
+                />
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  Cykl 16 rozdań WBF, przesunięty tak, aby pierwsze rozdanie miało wybraną podatność.
+                </p>
+              </div>
+            )}
+
+            {watchedScoring === "rubber" && (
+              <p className="text-xs text-muted-foreground bg-secondary/40 rounded-lg px-3 py-2">
+                W grze robrowej podatność zależy od aktualnego stanu robra (kto wygrał grę). Aplikacja oblicza ją automatycznie dla każdego rozdania.
+              </p>
+            )}
           </div>
 
           <div className="flex gap-3 justify-end pt-4">

@@ -164,3 +164,48 @@ export function nsScoreLabel(nsScore: number): string {
   if (nsScore < 0) return `EW +${Math.abs(nsScore)}`;
   return "0";
 }
+
+// ─── Rubber bridge utilities ─────────────────────────────────────────────────
+
+export interface RubberGameState {
+  nsPartScore: number;
+  ewPartScore: number;
+  nsGames: number;
+  ewGames: number;
+  vulnerability: Vulnerability;
+}
+
+/**
+ * Compute current rubber game state from ordered list of below-line scores (NS perspective).
+ * Positive nsBelowLine = NS scored below the line; negative = EW scored below the line.
+ */
+export function computeRubberGameState(belowLineScores: number[]): RubberGameState {
+  let nsPartScore = 0;
+  let ewPartScore = 0;
+  let nsGames = 0;
+  let ewGames = 0;
+
+  for (const below of belowLineScores) {
+    if (below > 0) nsPartScore += below;
+    else if (below < 0) ewPartScore += -below;
+
+    if (nsPartScore >= 100) {
+      nsGames++;
+      nsPartScore = 0;
+      ewPartScore = 0;
+      if (nsGames === 2) { nsGames = 0; ewGames = 0; }
+    } else if (ewPartScore >= 100) {
+      ewGames++;
+      nsPartScore = 0;
+      ewPartScore = 0;
+      if (ewGames === 2) { nsGames = 0; ewGames = 0; }
+    }
+  }
+
+  let vulnerability: Vulnerability = "none";
+  if (nsGames > 0 && ewGames > 0) vulnerability = "both";
+  else if (nsGames > 0) vulnerability = "ns";
+  else if (ewGames > 0) vulnerability = "ew";
+
+  return { nsPartScore, ewPartScore, nsGames, ewGames, vulnerability };
+}

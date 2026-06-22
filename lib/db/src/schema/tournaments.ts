@@ -15,7 +15,7 @@ export const tournamentsTable = pgTable("tournaments", {
   tableCount: integer("table_count").notNull(),
   roundCount: integer("round_count").notNull(),
   dealsPerRound: integer("deals_per_round").notNull().default(4),
-  scoringMode: varchar("scoring_mode", { enum: ["imp_table", "matchpoints"] }).notNull().default("imp_table"),
+  scoringMode: varchar("scoring_mode", { enum: ["imp_table", "matchpoints", "rubber"] }).notNull().default("imp_table"),
   vulnerabilityMode: varchar("vulnerability_mode", {
     enum: ["standard", "all_none", "ns_first", "ew_first", "both_first", "manual"],
   })
@@ -74,7 +74,7 @@ export const createTournamentSchema = z.object({
   tableCount: z.number().int().min(1).max(20),
   roundCount: z.number().int().min(1).max(30),
   dealsPerRound: z.number().int().min(1).max(16),
-  scoringMode: z.enum(["imp_table", "matchpoints"]),
+  scoringMode: z.enum(["imp_table", "matchpoints", "rubber"]),
   vulnerabilityMode: z
     .enum(["standard", "all_none", "ns_first", "ew_first", "both_first", "manual"])
     .optional()
@@ -95,6 +95,7 @@ export const boardResultsTable = pgTable(
     declarer: varchar("declarer", { enum: ["N", "S", "E", "W"] }).notNull(),
     result: integer("result").notNull(),
     nsScore: integer("ns_score").notNull(),
+    nsBelowLine: integer("ns_below_line"),
     enteredByTable: boolean("entered_by_table").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
