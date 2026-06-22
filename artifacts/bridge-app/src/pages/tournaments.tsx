@@ -20,6 +20,7 @@ import { useI18n } from "@/lib/i18n";
 const createTournamentSchema = z.object({
   name: z.string().min(2, "Podaj nazwę turnieju"),
   format: z.enum(["pairs", "individual", "mixed"]),
+  movementType: z.enum(["mitchell", "howell"]),
   tableCount: z.coerce.number().int().min(1).max(20),
   roundCount: z.coerce.number().int().min(1).max(30),
   dealsPerRound: z.coerce.number().int().min(1).max(16),
@@ -48,6 +49,7 @@ export default function Tournaments() {
     resolver: zodResolver(createTournamentSchema),
     defaultValues: {
       format: "pairs",
+      movementType: "howell",
       tableCount: 2,
       roundCount: 4,
       dealsPerRound: 4,
@@ -55,6 +57,8 @@ export default function Tournaments() {
       vulnerabilityMode: "standard",
     }
   });
+
+  const watchedFormat = form.watch("format");
 
   const onSubmit = (data: CreateTournamentForm) => {
     createMutation.mutate(
@@ -225,6 +229,23 @@ export default function Tournaments() {
                 error={form.formState.errors.format?.message}
               />
             </div>
+
+            {watchedFormat === "pairs" && (
+              <div>
+                <label className="text-sm font-medium text-foreground mb-1.5 block">System ruchu</label>
+                <Select
+                  {...form.register("movementType")}
+                  options={[
+                    { label: "Howella — wszyscy się ruszają, każda para gra z każdą", value: "howell" },
+                    { label: "Mitchella — NS stałe, EW rotuje", value: "mitchell" },
+                  ]}
+                  error={form.formState.errors.movementType?.message}
+                />
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  System Howella: dla N stołów potrzebujesz 2N–1 rund, aby każda para zmierzyła się z każdą inną.
+                </p>
+              </div>
+            )}
 
             <div className="grid grid-cols-3 gap-4">
               <div>

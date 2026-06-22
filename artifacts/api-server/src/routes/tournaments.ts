@@ -82,6 +82,81 @@ function vulnerabilityLabel(v: string): string {
 interface PlayerInfo { id: string; fullName: string; nickname?: string | null }
 
 /**
+ * Howell movement for 2N pairs across N tables.
+ * Uses the polygon round-robin algorithm — all pairs move each round,
+ * and each pair meets every other pair exactly once in 2N-1 rounds.
+ *
+ * Pair numbering (0-indexed internally):
+ *   0..N-1  = initial NS pairs at tables 1..N
+ *   N..2N-1 = initial EW pairs at tables 1..N
+ *
+ * The "pivot" is pair 0 (initial NS at table 1). It stays at table 1 each
+ * round but alternates NS/EW. All other pairs rotate.
+ */
+function buildHowellSchedule(
+  tableCount: number,
+  roundCount: number,
+  nsMap: Map<number, [string | null, string | null]>,
+  ewMap: Map<number, [string | null, string | null]>,
+): Array<Array<TableRound>> {
+  const N = tableCount;
+  const totalPairs = 2 * N;
+
+  // Pair data: indices 0..N-1 = NS pairs at tables 1..N,  N..2N-1 = EW pairs at tables 1..N
+  const pairData: Array<[string | null, string | null]> = [];
+  for (let t = 1; t <= N; t++) pairData.push(nsMap.get(t) ?? [null, null]);
+  for (let t = 1; t <= N; t++) pairData.push(ewMap.get(t) ?? [null, null]);
+
+  // Rotating list: pairs 1..2N-1 (pair 0 is the fixed pivot)
+  const rotating = Array.from({ length: totalPairs - 1 }, (_, i) => i + 1);
+  const rotLen = rotating.length; // 2N-1
+
+  const rounds: Array<Array<TableRound>> = [];
+
+  for (let r = 0; r < roundCount; r++) {
+    const rotated = rotating.map((_, i) => rotating[(i + r) % rotLen]);
+
+    const tables: TableRound[] = [];
+
+    // Table 1: pivot (pair 0) vs rotated[0]; pivot alternates NS/EW each round
+    const pivotIsNs = r % 2 === 0;
+    const p0 = pairData[0];
+    const pr = pairData[rotated[0]];
+    tables.push({
+      tableNumber: 1,
+      nsPlayer1Id: pivotIsNs ? p0[0] : pr[0],
+      nsPlayer2Id: pivotIsNs ? p0[1] : pr[1],
+      ewPlayer1Id: pivotIsNs ? pr[0] : p0[0],
+      ewPlayer2Id: pivotIsNs ? pr[1] : p0[1],
+      ewSourceTable: 0,
+      isByeEw: false,
+    });
+
+    // Tables 2..N: rotated[t-1] vs rotated[2N-t]
+    for (let t = 2; t <= N; t++) {
+      const leftIdx = rotated[t - 1];
+      const rightIdx = rotated[totalPairs - t]; // index 2N-t in rotated
+      const pLeft = pairData[leftIdx];
+      const pRight = pairData[rightIdx];
+      const leftIsNs = (r + t) % 2 === 0;
+      tables.push({
+        tableNumber: t,
+        nsPlayer1Id: leftIsNs ? pLeft[0] : pRight[0],
+        nsPlayer2Id: leftIsNs ? pLeft[1] : pRight[1],
+        ewPlayer1Id: leftIsNs ? pRight[0] : pLeft[0],
+        ewPlayer2Id: leftIsNs ? pRight[1] : pLeft[1],
+        ewSourceTable: 0,
+        isByeEw: false,
+      });
+    }
+
+    rounds.push(tables);
+  }
+
+  return rounds;
+}
+
+/**
  * Compute EW source table index for round R and real table T.
  * For even N: standard Mitchell bijection (no bye).
  * For odd N: uses N+1 rotation — one table per round gets a bye (no EW).
@@ -529,8 +604,11 @@ router.patch("/tournaments/:id/status", requireAuth, async (req, res) => {
       }
     }
 
-    // Generate and persist the round schedule
-    const schedule = buildRoundSchedule(tournament.tableCount, tournament.roundCount, nsMap, ewMap);
+    // Generate and persist the round schedule (Mitchell or Howell)
+    const schedule =
+      tournament.movementType === "howell"
+        ? buildHowellSchedule(tournament.tableCount, tournament.roundCount, nsMap, ewMap)
+        : buildRoundSchedule(tournament.tableCount, tournament.roundCount, nsMap, ewMap);
 
     for (let r = 0; r < schedule.length; r++) {
       const [insertedRound] = await db

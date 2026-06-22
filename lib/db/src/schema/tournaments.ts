@@ -10,6 +10,7 @@ export const tournamentsTable = pgTable("tournaments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: varchar("name").notNull(),
   format: varchar("format", { enum: ["pairs", "individual", "mixed"] }).notNull().default("pairs"),
+  movementType: varchar("movement_type", { enum: ["mitchell", "howell"] }).notNull().default("mitchell"),
   status: varchar("status", { enum: ["draft", "active", "finished"] }).notNull().default("draft"),
   tableCount: integer("table_count").notNull(),
   roundCount: integer("round_count").notNull(),
@@ -69,6 +70,7 @@ export const insertTournamentSchema = createInsertSchema(tournamentsTable).omit(
 export const createTournamentSchema = z.object({
   name: z.string().min(2),
   format: z.enum(["pairs", "individual", "mixed"]),
+  movementType: z.enum(["mitchell", "howell"]).optional().default("mitchell"),
   tableCount: z.number().int().min(1).max(20),
   roundCount: z.number().int().min(1).max(30),
   dealsPerRound: z.number().int().min(1).max(16),

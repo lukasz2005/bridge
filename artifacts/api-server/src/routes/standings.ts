@@ -10,7 +10,7 @@ import {
 } from "@workspace/db";
 import { eq, and, inArray } from "drizzle-orm";
 import { requireAuth } from "../middlewares/authMiddleware.js";
-import { calculateTableImps } from "../utils/bridgeScoring.js";
+import { convertToImp, calculateCrossImps } from "../utils/bridgeScoring.js";
 
 const router: IRouter = Router();
 
@@ -28,6 +28,7 @@ export interface StandingEntry {
 export interface TournamentStandingsResponse {
   tournamentId: string;
   format: string;
+  movementType: string;
   isFinished: boolean;
   standings: StandingEntry[];
 }
@@ -46,11 +47,10 @@ router.get("/tournaments/:id/standings", requireAuth, async (req, res) => {
   }
 
   if (tournament.scoringMode !== "imp_table") {
-    res.status(422).json({ error: "Ranking IMP jest dostępny tylko dla turniejów z punktacją IMP stołowych" });
+    res.status(422).json({ error: "Ranking IMP jest dostępny tylko dla turniejów z punktacją IMP" });
     return;
   }
 
-  // Check access: organizer or participant (player in the tournament)
   const userId = req.user!.id;
   if (tournament.organizerId !== userId) {
     const participantRows = await db
@@ -71,13 +71,11 @@ router.get("/tournaments/:id/standings", requireAuth, async (req, res) => {
     }
   }
 
-  // Fetch all board results
   const results = await db
     .select()
     .from(boardResultsTable)
     .where(eq(boardResultsTable.tournamentId, id));
 
-  // Fetch tournament players with their home table assignments and player info
   const tournamentPlayerRows = await db
     .select({
       playerId: tournamentPlayersTable.playerId,
@@ -90,7 +88,6 @@ router.get("/tournaments/:id/standings", requireAuth, async (req, res) => {
     .innerJoin(playersTable, eq(playersTable.id, tournamentPlayersTable.playerId))
     .where(eq(tournamentPlayersTable.tournamentId, id));
 
-  // Fetch round assignments so we can map (roundNumber, tableNumber) → ewSourceTable
   const rounds = await db
     .select()
     .from(tournamentRoundsTable)
@@ -105,7 +102,6 @@ router.get("/tournaments/:id/standings", requireAuth, async (req, res) => {
           .where(inArray(roundTableAssignmentsTable.roundId, roundIds))
       : [];
 
-  // Create lookup: roundNumber → tableNumber → assignment
   const roundNumberById = new Map(rounds.map((r) => [r.id, r.roundNumber]));
   const assignmentMap = new Map<string, typeof allAssignments[0]>();
   for (const a of allAssignments) {
@@ -115,11 +111,31 @@ router.get("/tournaments/:id/standings", requireAuth, async (req, res) => {
     }
   }
 
-  if (tournament.format === "individual") {
-    // Individual: each player accumulates IMPs from boards they played
-    const playerImps = new Map<string, { totalImps: number; boardsPlayed: number }>();
+  // ── Cross-IMP calculation ───────────────────────────────────────────────────
+  // For each board (absoluteBoardNumber), compare every table's NS score
+  // against all other tables' NS scores → Cross-IMP (average of pairwise IMPs).
+  // Key: `${roundNumber}-${tableNumber}-${absoluteBoardNumber}` → Cross-IMP value
+  const crossImpMap = new Map<string, number>();
 
-    // Initialize all tournament players
+  const boardResultMap = new Map<number, typeof results>();
+  for (const result of results) {
+    const arr = boardResultMap.get(result.absoluteBoardNumber) ?? [];
+    arr.push(result);
+    boardResultMap.set(result.absoluteBoardNumber, arr);
+  }
+
+  for (const [boardNum, boardResults] of boardResultMap) {
+    const nsScores = boardResults.map((r) => r.nsScore);
+    const crossImps = calculateCrossImps(nsScores);
+    for (let i = 0; i < boardResults.length; i++) {
+      const r = boardResults[i];
+      crossImpMap.set(`${r.roundNumber}-${r.tableNumber}-${boardNum}`, crossImps[i]);
+    }
+  }
+
+  // ── Individual format ───────────────────────────────────────────────────────
+  if (tournament.format === "individual") {
+    const playerImps = new Map<string, { totalImps: number; boardsPlayed: number }>();
     for (const p of tournamentPlayerRows) {
       if (!playerImps.has(p.playerId)) {
         playerImps.set(p.playerId, { totalImps: 0, boardsPlayed: 0 });
@@ -127,34 +143,30 @@ router.get("/tournaments/:id/standings", requireAuth, async (req, res) => {
     }
 
     for (const result of results) {
-      // ewScore is always the opposite of nsScore in duplicate bridge
-      const imp = calculateTableImps(result.nsScore, -result.nsScore);
+      const crossImp = crossImpMap.get(`${result.roundNumber}-${result.tableNumber}-${result.absoluteBoardNumber}`) ?? 0;
       const key = `${result.roundNumber}-${result.tableNumber}`;
       const assignment = assignmentMap.get(key);
       if (!assignment) continue;
 
-      // NS positions (nsPlayer1 = North, nsPlayer2 = South) get +imp
       for (const pid of [assignment.nsPlayer1Id, assignment.nsPlayer2Id]) {
         if (pid) {
           const entry = playerImps.get(pid) ?? { totalImps: 0, boardsPlayed: 0 };
-          entry.totalImps += imp;
+          entry.totalImps += crossImp;
           entry.boardsPlayed += 1;
           playerImps.set(pid, entry);
         }
       }
 
-      // EW positions (ewPlayer1 = East, ewPlayer2 = West) get -imp
       for (const pid of [assignment.ewPlayer1Id, assignment.ewPlayer2Id]) {
         if (pid) {
           const entry = playerImps.get(pid) ?? { totalImps: 0, boardsPlayed: 0 };
-          entry.totalImps += -imp;
+          entry.totalImps += -crossImp;
           entry.boardsPlayed += 1;
           playerImps.set(pid, entry);
         }
       }
     }
 
-    // Build standings
     const playerInfoMap = new Map(tournamentPlayerRows.map((p) => [p.playerId, p]));
     const standingsUnsorted: StandingEntry[] = [];
 
@@ -167,7 +179,7 @@ router.get("/tournaments/:id/standings", requireAuth, async (req, res) => {
         side: "individual",
         playerId: pid,
         players: [{ fullName: info.fullName, nickname: info.nickname }],
-        totalImps: stats.totalImps,
+        totalImps: Math.round(stats.totalImps * 10) / 10,
         boardsPlayed: stats.boardsPlayed,
       });
     }
@@ -183,49 +195,62 @@ router.get("/tournaments/:id/standings", requireAuth, async (req, res) => {
       rank++;
     }
 
-    const response: TournamentStandingsResponse = {
+    res.json({
       tournamentId: id,
       format: tournament.format,
+      movementType: tournament.movementType ?? "mitchell",
       isFinished: tournament.status === "finished",
       standings: standingsUnsorted,
-    };
-    res.json(response);
+    } satisfies TournamentStandingsResponse);
     return;
   }
 
-  // Pairs format: group by (homeTable, side)
+  // ── Pairs format (Mitchell or Howell) ───────────────────────────────────────
+  // Build playerid → pairId map from initial assignment
+  const playerToPairId = new Map<string, string>();
+  for (const p of tournamentPlayerRows) {
+    if (p.tableNumber != null && p.side != null) {
+      playerToPairId.set(p.playerId, `${p.side.toLowerCase()}-${p.tableNumber}`);
+    }
+  }
+
   const pairImps = new Map<string, { totalImps: number; boardsPlayed: number }>();
 
-  // Pre-initialize all pairs at 0 so they appear in standings even before playing
+  // Pre-initialise all pairs at 0 so they appear in standings even before playing
   for (let t = 1; t <= tournament.tableCount; t++) {
     pairImps.set(`ns-${t}`, { totalImps: 0, boardsPlayed: 0 });
     pairImps.set(`ew-${t}`, { totalImps: 0, boardsPlayed: 0 });
   }
 
   for (const result of results) {
-    // ewScore is always the opposite of nsScore in duplicate bridge
-    const imp = calculateTableImps(result.nsScore, -result.nsScore);
-    const key = `${result.roundNumber}-${result.tableNumber}`;
-    const assignment = assignmentMap.get(key);
+    const crossImp = crossImpMap.get(`${result.roundNumber}-${result.tableNumber}-${result.absoluteBoardNumber}`) ?? 0;
+    const assignKey = `${result.roundNumber}-${result.tableNumber}`;
+    const assignment = assignmentMap.get(assignKey);
+    if (!assignment) continue;
 
-    // NS pair at this result's table is always the home NS pair
-    const nsPairId = `ns-${result.tableNumber}`;
-    const nsCurrent = pairImps.get(nsPairId) ?? { totalImps: 0, boardsPlayed: 0 };
-    nsCurrent.totalImps += imp;
-    nsCurrent.boardsPlayed += 1;
-    pairImps.set(nsPairId, nsCurrent);
+    // Identify NS pair from round assignment → player → initial pairId
+    const nsPlayerIds = [assignment.nsPlayer1Id, assignment.nsPlayer2Id].filter((pid): pid is string => !!pid);
+    const ewPlayerIds = [assignment.ewPlayer1Id, assignment.ewPlayer2Id].filter((pid): pid is string => !!pid);
 
-    // EW pair: find their home table via ewSourceTable
-    if (assignment && !assignment.isByeEw && assignment.ewSourceTable) {
-      const ewPairId = `ew-${assignment.ewSourceTable}`;
-      const ewCurrent = pairImps.get(ewPairId) ?? { totalImps: 0, boardsPlayed: 0 };
-      ewCurrent.totalImps += -imp;
-      ewCurrent.boardsPlayed += 1;
-      pairImps.set(ewPairId, ewCurrent);
+    const nsPairIds = new Set(nsPlayerIds.map((pid) => playerToPairId.get(pid)).filter((id): id is string => !!id));
+    const ewPairIds = new Set(ewPlayerIds.map((pid) => playerToPairId.get(pid)).filter((id): id is string => !!id));
+
+    for (const pairId of nsPairIds) {
+      const entry = pairImps.get(pairId) ?? { totalImps: 0, boardsPlayed: 0 };
+      entry.totalImps += crossImp;
+      entry.boardsPlayed += 1;
+      pairImps.set(pairId, entry);
+    }
+
+    for (const pairId of ewPairIds) {
+      const entry = pairImps.get(pairId) ?? { totalImps: 0, boardsPlayed: 0 };
+      entry.totalImps += -crossImp;
+      entry.boardsPlayed += 1;
+      pairImps.set(pairId, entry);
     }
   }
 
-  // Build player info per pair (home table + side)
+  // Build player info per pair
   const nsPairPlayers = new Map<number, Array<{ fullName: string; nickname?: string | null }>>();
   const ewPairPlayers = new Map<number, Array<{ fullName: string; nickname?: string | null }>>();
 
@@ -258,7 +283,7 @@ router.get("/tournaments/:id/standings", requireAuth, async (req, res) => {
       side: sideUpper,
       homeTable,
       players,
-      totalImps: stats.totalImps,
+      totalImps: Math.round(stats.totalImps * 10) / 10,
       boardsPlayed: stats.boardsPlayed,
     });
   }
@@ -275,13 +300,13 @@ router.get("/tournaments/:id/standings", requireAuth, async (req, res) => {
     rank++;
   }
 
-  const response: TournamentStandingsResponse = {
+  res.json({
     tournamentId: id,
     format: tournament.format,
+    movementType: tournament.movementType ?? "mitchell",
     isFinished: tournament.status === "finished",
     standings: standingsUnsorted,
-  };
-  res.json(response);
+  } satisfies TournamentStandingsResponse);
 });
 
 export default router;
