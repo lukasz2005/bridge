@@ -1,1 +1,1 @@
-- [Domowe turnieje](home-tournaments.md) — stoły nie grają wspólnych rozdań; punktacja nie może zakładać porównania tych samych kart.
+- [Zasady turniejów](home-tournaments.md) — wspólne rozdania, indywidualny IMP i zmienni partnerzy; zastępuje wcześniejszy plan domowy.

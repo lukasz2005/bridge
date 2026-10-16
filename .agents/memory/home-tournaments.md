@@ -1,9 +1,11 @@
 ---
-name: Domowe turnieje
-description: Założenie produktu dotyczące niezależnych rozdań na stołach
+name: Zasady turniejów porównawczych
+description: Potwierdzony przez użytkownika kierunek produktu zastępujący niezależne rozdania
 ---
-Platforma służy do domowych turniejów, w których stoły nie grają tych samych rozdań.
+Platforma ma obsługiwać brydż porównawczy IMP: te same rozdania na wszystkich stołach, zapisane przed rozpoczęciem turnieju. Klasyfikacja jest indywidualna; partnerzy i pozycje zmieniają się między rundami o ustalonej liczbie rozdań.
 
-**Why:** Użytkownik wyraźnie podał brak wspólnych rozdań jako założenie produktu.
+Założenia mają być losowane i trwale przypisane do wspólnego rozdania, jednakowe na każdym stole. Honorów nie nalicza się. Funkcje AI nie należą do docelowego zakresu platformy.
 
-**How to apply:** Przy projektowaniu punktacji i rankingu nie zakładać porównywalnych wyników tego samego rozdania na innych stołach. Standardowe IMP-y porównawcze i maksy wymagają zmiany tego założenia; konwersja pojedynczego zapisu na skalę IMP nie zastępuje porównania.
+**Why:** Użytkownik dostarczył nowy plan teoretyczny, który zastępuje wcześniejsze założenie o braku wspólnych rozdań i wcześniejsze rekomendacje Chicago lub zapisu robrowego.
+
+**How to apply:** Projektować porównania według tożsamości rozdania oraz przypisywać wynik konkretnym uczestnikom danej rundy, nie stałej parze lub numerowi stołu. Nie wracać do punktacji niezależnych rozdań bez nowej decyzji użytkownika. Klasyczny Mitchell nie realizuje zmiany partnerów; nazwa ruchu nie może przesłaniać wymagania indywidualnej rotacji.
