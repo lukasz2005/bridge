@@ -41,7 +41,6 @@ const PL: Dict = {
   "td.tab.results": "Wyniki",
   "td.tab.standings": "Ranking",
   "td.tab.stats": "Statystyki",
-  "td.tab.ai": "AI",
   "td.tab.export": "Eksport",
 
   // ── Statistics
@@ -82,19 +81,6 @@ const PL: Dict = {
   "stats.rank.comeback": "Comeback",
   "stats.rank.comeback.desc": "Ostatnia 1/3 turnieju vs pierwsza 1/3.",
 
-  // ── AI
-  "ai.title": "AI — analiza i podpowiedzi",
-  "ai.subtitle": "Modele językowe pomogą podsumować turniej, znajdą podejrzane wpisy i podpowiedzą, nad czym pracować.",
-  "ai.summary.title": "Podsumowanie turnieju",
-  "ai.summary.btn": "Wygeneruj podsumowanie",
-  "ai.suspicious.title": "Podejrzane wpisy",
-  "ai.suspicious.btn": "Skanuj wpisy",
-  "ai.suspicious.empty": "Brak podejrzanych wpisów wykrytych heurystykami.",
-  "ai.coaching.title": "Nad czym pracować",
-  "ai.coaching.btn": "Wygeneruj wskazówki",
-  "ai.coaching.pick": "Wybierz parę / gracza",
-  "ai.loading": "Generuję…",
-  "ai.error": "Nie udało się pobrać odpowiedzi AI.",
 
   // ── Export
   "export.title": "Eksport i archiwum",
@@ -144,7 +130,6 @@ const EN: Dict = {
   "td.tab.results": "Results",
   "td.tab.standings": "Standings",
   "td.tab.stats": "Statistics",
-  "td.tab.ai": "AI",
   "td.tab.export": "Export",
 
   "stats.title": "Advanced statistics",
@@ -184,18 +169,6 @@ const EN: Dict = {
   "stats.rank.comeback": "Comeback",
   "stats.rank.comeback.desc": "Last 1/3 of the tournament vs the first 1/3.",
 
-  "ai.title": "AI — insights & coaching",
-  "ai.subtitle": "Language models help summarise the event, flag suspicious entries and suggest what to work on.",
-  "ai.summary.title": "Tournament summary",
-  "ai.summary.btn": "Generate summary",
-  "ai.suspicious.title": "Suspicious entries",
-  "ai.suspicious.btn": "Scan entries",
-  "ai.suspicious.empty": "No suspicious entries detected by heuristics.",
-  "ai.coaching.title": "What to work on",
-  "ai.coaching.btn": "Generate tips",
-  "ai.coaching.pick": "Pick pair / player",
-  "ai.loading": "Generating…",
-  "ai.error": "Could not fetch AI response.",
 
   "export.title": "Export & archive",
   "export.subtitle": "Download the full tournament data for further analysis or sharing.",

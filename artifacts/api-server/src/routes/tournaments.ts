@@ -4,6 +4,7 @@ import { eq, and, inArray, or } from "drizzle-orm";
 import { requireAuth } from "../middlewares/authMiddleware.js";
 import { createTournamentSchema } from "@workspace/db";
 import { z } from "zod/v4";
+import { validateConfiguration } from "@workspace/bridge-core";
 
 const router: IRouter = Router();
 
@@ -270,7 +271,7 @@ function buildIndividualRoundSchedule(
 }
 
 router.get("/join/:code", requireAuth, async (req, res) => {
-  const { code } = req.params;
+  const code = String(req.params.code);
 
   const [tournament] = await db
     .select()
@@ -321,7 +322,7 @@ router.get("/join/:code", requireAuth, async (req, res) => {
 });
 
 router.post("/join/:code/self", requireAuth, async (req, res) => {
-  const { code } = req.params;
+  const code = String(req.params.code);
   const userId = req.user!.id;
   const userEmail = req.user!.email;
   const userFullName = req.user!.fullName;
@@ -399,17 +400,22 @@ router.post("/tournaments", requireAuth, async (req, res) => {
     return;
   }
 
+  const configurationError=validateConfiguration(parsed.data.tableCount,parsed.data.roundCount);
+  if(configurationError || parsed.data.format!=="individual") {
+    res.status(400).json({error:configurationError ?? "Nowe turnieje wymagają formatu indywidualnego"});
+    return;
+  }
   const joinCode = generateJoinCode();
   const [tournament] = await db
     .insert(tournamentsTable)
-    .values({ ...parsed.data, joinCode, organizerId: req.user!.id })
+    .values({ ...parsed.data, movementType:"individual_whist", vulnerabilityMode:"random", joinCode, organizerId: req.user!.id })
     .returning();
 
   res.status(201).json(tournament);
 });
 
 router.get("/tournaments/:id", requireAuth, async (req, res) => {
-  const { id } = req.params;
+  const id = String(req.params.id);
 
   const [tournament] = await db
     .select()
@@ -445,7 +451,7 @@ router.get("/tournaments/:id", requireAuth, async (req, res) => {
 });
 
 router.delete("/tournaments/:id", requireAuth, async (req, res) => {
-  const { id } = req.params;
+  const id = String(req.params.id);
   // Clean up rounds data first
   const rounds = await db.select().from(tournamentRoundsTable).where(eq(tournamentRoundsTable.tournamentId, id));
   if (rounds.length > 0) {
@@ -460,7 +466,7 @@ router.delete("/tournaments/:id", requireAuth, async (req, res) => {
 
 // PATCH /tournaments/:id/status — start or finish tournament
 router.patch("/tournaments/:id/status", requireAuth, async (req, res) => {
-  const { id } = req.params;
+  const id = String(req.params.id);
   const { action } = req.body as { action: "start" | "finish" };
 
   if (action !== "start" && action !== "finish") {
@@ -657,7 +663,7 @@ router.patch("/tournaments/:id/status", requireAuth, async (req, res) => {
 
 // PATCH /tournaments/:id/round — advance or set current round
 router.patch("/tournaments/:id/round", requireAuth, async (req, res) => {
-  const { id } = req.params;
+  const id = String(req.params.id);
   const schema = z.object({ currentRound: z.number().int().min(1) });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) {
@@ -701,7 +707,7 @@ router.patch("/tournaments/:id/round", requireAuth, async (req, res) => {
 
 // GET /tournaments/:id/rounds — read persisted round schedule from DB
 router.get("/tournaments/:id/rounds", requireAuth, async (req, res) => {
-  const { id } = req.params;
+  const id = String(req.params.id);
 
   const [tournament] = await db
     .select()
@@ -818,7 +824,7 @@ router.get("/tournaments/:id/rounds", requireAuth, async (req, res) => {
 });
 
 router.put("/tournaments/:id/table-names", requireAuth, async (req, res) => {
-  const { id } = req.params;
+  const id = String(req.params.id);
   const parsed = z.record(z.string(), z.string()).safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Nieprawidłowy format nazw stołów" });
@@ -915,7 +921,7 @@ router.put("/tournaments/:id/players/:playerId", requireAuth, async (req, res) =
 });
 
 router.delete("/tournaments/:id/players/:playerId", requireAuth, async (req, res) => {
-  const { id, playerId } = req.params;
+  const { id, playerId } = req.params as Record<string,string>;
   await db
     .delete(tournamentPlayersTable)
     .where(

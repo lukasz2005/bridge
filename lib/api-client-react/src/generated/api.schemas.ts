@@ -5,31 +5,483 @@
  * Bridge Tournament Manager API
  * OpenAPI spec version: 0.1.0
  */
+export type UpdateTournamentStatusRequestAction =
+  (typeof UpdateTournamentStatusRequestAction)[keyof typeof UpdateTournamentStatusRequestAction];
 
-export interface TournamentPublic {
+export const UpdateTournamentStatusRequestAction = {
+  start: "start",
+  finish: "finish",
+} as const;
+
+export interface UpdateTournamentStatusRequest {
+  action: UpdateTournamentStatusRequestAction;
+}
+
+export interface UpdateTournamentRoundRequest {
+  currentRound: number;
+}
+
+export interface UpdateTableNamesRequest {
+  [key: string]: string;
+}
+
+export interface PlayerBasic {
+  id?: string;
+  fullName: string;
+  /** @nullable */
+  nickname?: string | null;
+}
+
+export type DealInfoDealer =
+  (typeof DealInfoDealer)[keyof typeof DealInfoDealer];
+
+export const DealInfoDealer = {
+  N: "N",
+  E: "E",
+  S: "S",
+  W: "W",
+} as const;
+
+export type DealInfoVulnerability =
+  (typeof DealInfoVulnerability)[keyof typeof DealInfoVulnerability];
+
+export const DealInfoVulnerability = {
+  none: "none",
+  ns: "ns",
+  ew: "ew",
+  both: "both",
+} as const;
+
+export interface DealInfo {
+  dealNumber: number;
+  absoluteBoardNumber: number;
+  dealer: DealInfoDealer;
+  vulnerability: DealInfoVulnerability;
+  vulnerabilityLabel: string;
+}
+
+export interface RoundTableAssignment {
+  tableNumber: number;
+  tableName: string;
+  nsPair: PlayerBasic[];
+  ewPair: PlayerBasic[];
+  ewSourceTable: number;
+  isBye: boolean;
+  deals: DealInfo[];
+}
+
+export interface RoundPlan {
+  roundNumber: number;
+  tables: RoundTableAssignment[];
+}
+
+export interface TournamentRoundsResponse {
+  tournamentId: string;
+  format?: string;
+  /** @nullable */
+  currentRound?: number | null;
+  vulnerabilityMode: string;
+  rounds: RoundPlan[];
+}
+
+export type SubmitResultRequestSuit =
+  (typeof SubmitResultRequestSuit)[keyof typeof SubmitResultRequestSuit];
+
+export const SubmitResultRequestSuit = {
+  C: "C",
+  D: "D",
+  H: "H",
+  S: "S",
+  NT: "NT",
+} as const;
+
+export type SubmitResultRequestDoubled =
+  (typeof SubmitResultRequestDoubled)[keyof typeof SubmitResultRequestDoubled];
+
+export const SubmitResultRequestDoubled = {
+  none: "none",
+  doubled: "doubled",
+  redoubled: "redoubled",
+} as const;
+
+export type SubmitResultRequestDeclarer =
+  (typeof SubmitResultRequestDeclarer)[keyof typeof SubmitResultRequestDeclarer];
+
+export const SubmitResultRequestDeclarer = {
+  N: "N",
+  S: "S",
+  E: "E",
+  W: "W",
+} as const;
+
+export interface SubmitResultRequest {
+  roundNumber: number;
+  tableNumber: number;
+  absoluteBoardNumber: number;
+  level: number;
+  suit: SubmitResultRequestSuit;
+  doubled: SubmitResultRequestDoubled;
+  declarer: SubmitResultRequestDeclarer;
+  result: number;
+  reason?: string;
+}
+
+export type BoardResultChangePayloadSuit =
+  (typeof BoardResultChangePayloadSuit)[keyof typeof BoardResultChangePayloadSuit];
+
+export const BoardResultChangePayloadSuit = {
+  C: "C",
+  D: "D",
+  H: "H",
+  S: "S",
+  NT: "NT",
+} as const;
+
+export type BoardResultChangePayloadDoubled =
+  (typeof BoardResultChangePayloadDoubled)[keyof typeof BoardResultChangePayloadDoubled];
+
+export const BoardResultChangePayloadDoubled = {
+  none: "none",
+  doubled: "doubled",
+  redoubled: "redoubled",
+} as const;
+
+export type BoardResultChangePayloadDeclarer =
+  (typeof BoardResultChangePayloadDeclarer)[keyof typeof BoardResultChangePayloadDeclarer];
+
+export const BoardResultChangePayloadDeclarer = {
+  N: "N",
+  S: "S",
+  E: "E",
+  W: "W",
+} as const;
+
+export interface BoardResultChangePayload {
+  level: number;
+  suit: BoardResultChangePayloadSuit;
+  doubled: BoardResultChangePayloadDoubled;
+  declarer: BoardResultChangePayloadDeclarer;
+  result: number;
+  nsScore: number;
+}
+
+export type BoardResult = SubmitResultRequest & {
   id: string;
-  name: string;
+  tournamentId: string;
+  nsScore: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export interface BoardResultChange {
+  id: string;
+  resultId: string;
+  tournamentId: string;
+  roundNumber: number;
+  tableNumber: number;
+  absoluteBoardNumber: number;
+  changedByUserId: string;
+  /** @nullable */
+  changedByLabel: string | null;
+  reason: string;
+  oldData: BoardResultChangePayload;
+  newData: BoardResultChangePayload;
+  createdAt: string;
+}
+
+export interface ResultHistoryResponse {
+  resultId: string;
+  changes: BoardResultChange[];
+}
+
+export type TournamentResultsResponseProgress = {
+  entered: number;
+  total: number;
+};
+
+export interface TournamentResultsResponse {
+  tournamentId: string;
+  results: BoardResult[];
+  progress: TournamentResultsResponseProgress;
+}
+
+export type StandingEntrySide =
+  (typeof StandingEntrySide)[keyof typeof StandingEntrySide];
+
+export const StandingEntrySide = {
+  NS: "NS",
+  EW: "EW",
+  individual: "individual",
+} as const;
+
+export interface StandingEntry {
+  rank: number;
+  pairId: string;
+  side: StandingEntrySide;
+  homeTable?: number;
+  playerId?: string;
+  players: PlayerBasic[];
+  totalImps: number;
+  boardsPlayed: number;
+}
+
+export interface TournamentStandingsResponse {
+  tournamentId: string;
   format: string;
-  status: string;
-  tableCount: number;
+  isFinished: boolean;
+  standings: StandingEntry[];
+}
+
+export interface DuplicateReason {
+  /**
+   * @minLength 3
+   * @maxLength 280
+   */
+  reason: string;
+}
+
+export interface DuplicateHands {
+  /**
+   * @minItems 13
+   * @maxItems 13
+   */
+  N: string[];
+  /**
+   * @minItems 13
+   * @maxItems 13
+   */
+  S: string[];
+  /**
+   * @minItems 13
+   * @maxItems 13
+   */
+  E: string[];
+  /**
+   * @minItems 13
+   * @maxItems 13
+   */
+  W: string[];
+}
+
+export type DuplicateBoardInputDealer =
+  (typeof DuplicateBoardInputDealer)[keyof typeof DuplicateBoardInputDealer];
+
+export const DuplicateBoardInputDealer = {
+  N: "N",
+  S: "S",
+  E: "E",
+  W: "W",
+} as const;
+
+export type DuplicateBoardInputVulnerability =
+  (typeof DuplicateBoardInputVulnerability)[keyof typeof DuplicateBoardInputVulnerability];
+
+export const DuplicateBoardInputVulnerability = {
+  none: "none",
+  ns: "ns",
+  ew: "ew",
+  both: "both",
+} as const;
+
+export interface DuplicateBoardInput {
+  dealer: DuplicateBoardInputDealer;
+  vulnerability: DuplicateBoardInputVulnerability;
+  hands: DuplicateHands;
+}
+
+export type DuplicateBoardDealer =
+  (typeof DuplicateBoardDealer)[keyof typeof DuplicateBoardDealer];
+
+export const DuplicateBoardDealer = {
+  N: "N",
+  S: "S",
+  E: "E",
+  W: "W",
+} as const;
+
+export type DuplicateBoardVulnerability =
+  (typeof DuplicateBoardVulnerability)[keyof typeof DuplicateBoardVulnerability];
+
+export const DuplicateBoardVulnerability = {
+  none: "none",
+  ns: "ns",
+  ew: "ew",
+  both: "both",
+} as const;
+
+export interface DuplicateBoard {
+  id: string;
+  boardNumber: number;
+  roundNumber: number;
+  dealer: DuplicateBoardDealer;
+  vulnerability: DuplicateBoardVulnerability;
+  hands?: DuplicateHands;
+}
+
+export type DuplicateResultInputStatus =
+  (typeof DuplicateResultInputStatus)[keyof typeof DuplicateResultInputStatus];
+
+export const DuplicateResultInputStatus = {
+  played: "played",
+  passed_out: "passed_out",
+  interrupted: "interrupted",
+} as const;
+
+export type DuplicateResultInputSuit =
+  (typeof DuplicateResultInputSuit)[keyof typeof DuplicateResultInputSuit];
+
+export const DuplicateResultInputSuit = {
+  C: "C",
+  D: "D",
+  H: "H",
+  S: "S",
+  NT: "NT",
+} as const;
+
+export type DuplicateResultInputDoubled =
+  (typeof DuplicateResultInputDoubled)[keyof typeof DuplicateResultInputDoubled];
+
+export const DuplicateResultInputDoubled = {
+  none: "none",
+  doubled: "doubled",
+  redoubled: "redoubled",
+} as const;
+
+export type DuplicateResultInputDeclarer =
+  (typeof DuplicateResultInputDeclarer)[keyof typeof DuplicateResultInputDeclarer];
+
+export const DuplicateResultInputDeclarer = {
+  N: "N",
+  S: "S",
+  E: "E",
+  W: "W",
+} as const;
+
+export interface DuplicateResultInput {
+  boardId: string;
+  /** @minimum 1 */
+  tableNumber: number;
+  status: DuplicateResultInputStatus;
+  /**
+   * @minimum 1
+   * @maximum 7
+   */
+  level?: number;
+  suit?: DuplicateResultInputSuit;
+  doubled?: DuplicateResultInputDoubled;
+  declarer?: DuplicateResultInputDeclarer;
+  /**
+   * @minimum 0
+   * @maximum 13
+   */
+  tricks?: number;
+  /**
+   * @minLength 3
+   * @maxLength 280
+   */
+  reason?: string;
+}
+
+export type DuplicateResultStatus =
+  (typeof DuplicateResultStatus)[keyof typeof DuplicateResultStatus];
+
+export const DuplicateResultStatus = {
+  played: "played",
+  passed_out: "passed_out",
+  interrupted: "interrupted",
+} as const;
+
+export type DuplicateAuditOldData = { [key: string]: unknown };
+
+export type DuplicateAuditNewData = { [key: string]: unknown };
+
+export interface DuplicateAudit {
+  reason: string;
+  createdAt: string;
+  oldData: DuplicateAuditOldData;
+  newData: DuplicateAuditNewData;
+}
+
+export interface DuplicateResult {
+  id: string;
+  boardId: string;
+  boardNumber: number;
+  tableNumber: number;
+  roundNumber: number;
+  status: DuplicateResultStatus;
+  /** @nullable */
+  level?: number | null;
+  /** @nullable */
+  suit?: string | null;
+  /** @nullable */
+  doubled?: string | null;
+  /** @nullable */
+  declarer?: string | null;
+  /** @nullable */
+  tricks?: number | null;
+  /** @nullable */
+  nsScore: number | null;
+  /** @nullable */
+  nsImps: number | null;
+  history: DuplicateAudit[];
+}
+
+export interface DuplicateSeat {
+  roundNumber: number;
+  tableNumber: number;
+  N: string;
+  S: string;
+  E: string;
+  W: string;
+  ready: boolean;
+}
+
+export interface DuplicateStanding {
+  playerId: string;
+  name: string;
+  rank: number;
+  totalImps: number;
+  /** @nullable */
+  averageImps: number | null;
+  played: number;
+  evaluated: number;
+  declared: number;
+  made: number;
+  defended: number;
+  passed: number;
+  nsImps: number;
+  ewImps: number;
+  nsEvaluated: number;
+  ewEvaluated: number;
+}
+
+export type DuplicateStateStatus =
+  (typeof DuplicateStateStatus)[keyof typeof DuplicateStateStatus];
+
+export const DuplicateStateStatus = {
+  draft: "draft",
+  active: "active",
+  finished: "finished",
+} as const;
+
+export interface DuplicateState {
+  audit?: DuplicateAudit[];
+  tournamentId: string;
+  status: DuplicateStateStatus;
+  currentRound: number;
   roundCount: number;
   dealsPerRound: number;
-  scoringMode: string;
-  vulnerabilityMode: string;
-  joinCode: string;
-  tableNames: Record<string, string>;
-  currentRound?: number | null;
-  players: TournamentPlayer[];
-  myPlayerId?: string | null;
-  myTableNumber?: number | null;
-  mySide?: string | null;
+  isOrganizer: boolean;
+  myPlayerIds: string[];
+  boards: DuplicateBoard[];
+  seats: DuplicateSeat[];
+  results: DuplicateResult[];
+  standings: DuplicateStanding[];
+  standingsVisible: boolean;
+  allReady: boolean;
+  provisional: boolean;
 }
 
-export interface SelfJoinResponse {
-  success: boolean;
-  alreadyJoined?: boolean;
-  playerId?: string;
-}
 export interface HealthStatus {
   status: string;
 }
@@ -47,7 +499,6 @@ export interface RegisterRequest {
   username: string;
   email: string;
   password: string;
-  role?: "organizer" | "player";
 }
 
 export interface LoginRequest {
@@ -83,7 +534,14 @@ export interface UpsertPlayerRequest {
   phone?: string;
 }
 
+export type TournamentTableNames = { [key: string]: string };
+
 export interface Tournament {
+  movementType?: string;
+  vulnerabilityMode?: string;
+  tableNames?: TournamentTableNames;
+  /** @nullable */
+  currentRound?: number | null;
   id: string;
   name: string;
   format: string;
@@ -92,13 +550,12 @@ export interface Tournament {
   roundCount: number;
   dealsPerRound: number;
   scoringMode: string;
-  vulnerabilityMode: string;
   joinCode: string;
   organizerId: string;
-  tableNames: Record<string, string>;
-  currentRound?: number | null;
   createdAt: string;
 }
+
+export type TournamentDetailTableNames = { [key: string]: string };
 
 export interface TournamentPlayer {
   id: string;
@@ -110,6 +567,11 @@ export interface TournamentPlayer {
 }
 
 export interface TournamentDetail {
+  movementType?: string;
+  vulnerabilityMode?: string;
+  tableNames?: TournamentDetailTableNames;
+  /** @nullable */
+  currentRound?: number | null;
   id: string;
   name: string;
   format: string;
@@ -118,17 +580,10 @@ export interface TournamentDetail {
   roundCount: number;
   dealsPerRound: number;
   scoringMode: string;
-  vulnerabilityMode: string;
   joinCode: string;
   organizerId: string;
-  tableNames: Record<string, string>;
-  currentRound?: number | null;
   createdAt: string;
   players: TournamentPlayer[];
-}
-
-export interface UpdateTableNamesRequest {
-  [tableNumber: string]: string;
 }
 
 export interface AddTournamentPlayerRequest {
@@ -142,140 +597,53 @@ export interface UpdateTournamentPlayerRequest {
   side?: string | null;
 }
 
+export type CreateTournamentRequestMovementType =
+  (typeof CreateTournamentRequestMovementType)[keyof typeof CreateTournamentRequestMovementType];
+
+export const CreateTournamentRequestMovementType = {
+  individual_whist: "individual_whist",
+} as const;
+
+export type CreateTournamentRequestVulnerabilityMode =
+  (typeof CreateTournamentRequestVulnerabilityMode)[keyof typeof CreateTournamentRequestVulnerabilityMode];
+
+export const CreateTournamentRequestVulnerabilityMode = {
+  random: "random",
+} as const;
+
 export interface CreateTournamentRequest {
+  movementType?: CreateTournamentRequestMovementType;
+  vulnerabilityMode?: CreateTournamentRequestVulnerabilityMode;
   name: string;
   format: string;
   tableCount: number;
   roundCount: number;
   dealsPerRound: number;
   scoringMode: string;
-  vulnerabilityMode?: "standard" | "all_none" | "ns_first" | "ew_first" | "both_first";
 }
 
-export interface UpdateTournamentStatusRequest {
-  action: "start" | "finish";
-}
+export type TournamentPublicTableNames = { [key: string]: string };
 
-export interface UpdateTournamentRoundRequest {
-  currentRound: number;
-}
-
-export interface PlayerBasic {
-  fullName: string;
-  nickname?: string | null;
-}
-
-export interface DealInfo {
-  dealNumber: number;
-  absoluteBoardNumber: number;
-  dealer: "N" | "E" | "S" | "W";
-  vulnerability: "none" | "ns" | "ew" | "both";
-  vulnerabilityLabel: string;
-}
-
-export interface RoundTableAssignment {
-  tableNumber: number;
-  tableName: string;
-  nsPair: PlayerBasic[];
-  ewPair: PlayerBasic[];
-  ewSourceTable: number;
-  isBye: boolean;
-  deals: DealInfo[];
-}
-
-export interface RoundPlan {
-  roundNumber: number;
-  tables: RoundTableAssignment[];
-}
-
-export interface TournamentRoundsResponse {
-  tournamentId: string;
-  format?: string;
+export interface TournamentPublic {
+  movementType?: string;
+  vulnerabilityMode?: string;
+  tableNames?: TournamentPublicTableNames;
+  /** @nullable */
   currentRound?: number | null;
-  vulnerabilityMode: string;
-  rounds: RoundPlan[];
-}
-
-export interface SubmitResultRequest {
-  roundNumber: number;
-  tableNumber: number;
-  absoluteBoardNumber: number;
-  level: number;
-  suit: "C" | "D" | "H" | "S" | "NT";
-  doubled: "none" | "doubled" | "redoubled";
-  declarer: "N" | "S" | "E" | "W";
-  result: number;
-  reason?: string;
-}
-
-export interface BoardResultChangePayload {
-  level: number;
-  suit: "C" | "D" | "H" | "S" | "NT";
-  doubled: "none" | "doubled" | "redoubled";
-  declarer: "N" | "S" | "E" | "W";
-  result: number;
-  nsScore: number;
-}
-
-export interface BoardResultChange {
+  /** @nullable */
+  myPlayerId?: string | null;
+  /** @nullable */
+  myTableNumber?: number | null;
+  /** @nullable */
+  mySide?: string | null;
   id: string;
-  resultId: string;
-  tournamentId: string;
-  roundNumber: number;
-  tableNumber: number;
-  absoluteBoardNumber: number;
-  changedByUserId: string;
-  changedByLabel: string | null;
-  reason: string;
-  oldData: BoardResultChangePayload;
-  newData: BoardResultChangePayload;
-  createdAt: string;
-}
-
-export interface ResultHistoryResponse {
-  resultId: string;
-  changes: BoardResultChange[];
-}
-
-export interface BoardResult {
-  id: string;
-  tournamentId: string;
-  roundNumber: number;
-  tableNumber: number;
-  absoluteBoardNumber: number;
-  level: number;
-  suit: "C" | "D" | "H" | "S" | "NT";
-  doubled: "none" | "doubled" | "redoubled";
-  declarer: "N" | "S" | "E" | "W";
-  result: number;
-  nsScore: number;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface TournamentResultsResponse {
-  tournamentId: string;
-  results: BoardResult[];
-  progress: {
-    entered: number;
-    total: number;
-  };
-}
-
-export interface StandingEntry {
-  rank: number;
-  pairId: string;
-  side: "NS" | "EW" | "individual";
-  homeTable?: number;
-  playerId?: string;
-  players: Array<{ fullName: string; nickname?: string | null }>;
-  totalImps: number;
-  boardsPlayed: number;
-}
-
-export interface TournamentStandingsResponse {
-  tournamentId: string;
+  name: string;
   format: string;
-  isFinished: boolean;
-  standings: StandingEntry[];
+  status: string;
+  tableCount: number;
+  roundCount: number;
+  dealsPerRound: number;
+  scoringMode: string;
+  joinCode: string;
+  players: TournamentPlayer[];
 }

@@ -15,6 +15,8 @@ import {
   useGetTournamentStandings,
   getGetTournamentQueryKey,
   getGetTournamentRoundsQueryKey,
+  getTournamentResultsQueryKey,
+  getTournamentStandingsQueryKey,
 } from "@workspace/api-client-react";
 import type { RoundPlan, ErrorResponse, BoardResult, StandingEntry } from "@workspace/api-client-react";
 import type { ErrorType } from "@workspace/api-client-react";
@@ -55,12 +57,11 @@ import { Dialog } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { useAuth } from "@/hooks/use-auth";
 import { useI18n } from "@/lib/i18n";
 import { TournamentStatsTab } from "@/components/tournament-stats-tab";
-import { TournamentAiTab } from "@/components/tournament-ai-tab";
+import { DuplicateTournamentPanel } from "@/components/duplicate/duplicate-tournament-panel";
 import { TournamentExportTab } from "@/components/tournament-export-tab";
-import { Sparkles, Download } from "lucide-react";
+import { Download } from "lucide-react";
 
 const addPlayerSchema = z.object({
   playerId: z.string().min(1, "Wybierz gracza"),
@@ -291,7 +292,9 @@ export default function TournamentDetail() {
 
   const { data: tournament, isLoading } = useGetTournament(id);
   const { data: allPlayers } = useGetPlayers();
-  const { data: roundsData } = useGetTournamentRounds(id);
+  const { data: roundsData } = useGetTournamentRounds(id, {
+    query: { enabled: !!tournament && tournament.scoringMode !== "cross_imp", queryKey: getGetTournamentRoundsQueryKey(id) },
+  });
 
   const deleteMutation = useDeleteTournament();
   const addPlayerMutation = useAddTournamentPlayer();
@@ -302,20 +305,20 @@ export default function TournamentDetail() {
   const updateRoundMutation = useUpdateTournamentRound();
 
   const { data: resultsData } = useGetTournamentResults(id, {
-    query: { enabled: !!id && tournament?.status !== "draft" },
+    query: { enabled: !!id && tournament?.status !== "draft" && tournament?.scoringMode !== "cross_imp", queryKey: getTournamentResultsQueryKey(id) },
   });
 
   const { data: standingsData } = useGetTournamentStandings(id, {
     query: {
       enabled: !!id && tournament?.status !== "draft" && tournament?.scoringMode === "imp_table",
       refetchInterval: tournament?.status === "active" ? 15_000 : false,
+      queryKey: getTournamentStandingsQueryKey(id),
     },
   });
 
   const [isAddPlayerOpen, setIsAddPlayerOpen] = useState(false);
   const [localTableNames, setLocalTableNames] = useState<Record<string, string>>({});
-  const [activeTab, setActiveTab] = useState<"tables" | "rounds" | "results" | "standings" | "stats" | "ai" | "export">("tables");
-  const { user } = useAuth();
+  const [activeTab, setActiveTab] = useState<"tables" | "rounds" | "results" | "standings" | "stats" | "export">("tables");
   const { t: tr } = useI18n();
   const [viewingRound, setViewingRound] = useState<number>(1);
   const [assigningPlayer, setAssigningPlayer] = useState<{ playerId: string; name: string } | null>(null);
@@ -544,6 +547,20 @@ export default function TournamentDetail() {
 
   if (!tournament) return <MainLayout>Nie znaleziono turnieju</MainLayout>;
 
+  if (tournament.scoringMode === "cross_imp") {
+    return (
+      <MainLayout>
+        <div className="mb-6">
+          <Link href="/tournaments" className="inline-flex items-center text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Powrót do turniejów
+          </Link>
+        </div>
+        <DuplicateTournamentPanel tournamentId={id} />
+      </MainLayout>
+    );
+  }
+
   const availablePlayers = allPlayers?.filter((p) => !tournament.players.some((tp) => tp.playerId === p.id)) || [];
   const assignedPlayers = tournament.players.filter((p) => p.tableNumber != null);
   const unassignedPlayers = tournament.players.filter((p) => p.tableNumber == null);
@@ -592,7 +609,10 @@ export default function TournamentDetail() {
                 Format: <span className="text-foreground font-medium">{tournament.format === "pairs" ? "Pary" : tournament.format === "individual" ? "Indywidualny" : "Mieszany"}</span>
               </div>
               <div className="bg-secondary/50 rounded-lg px-3 py-1.5 border border-white/5">
-                Punktacja: <span className="text-foreground font-medium">{tournament.scoringMode === "imp_table" ? "IMP stołowe" : "Maxy"}</span>
+                Punktacja: <span className="text-foreground font-medium">{tournament.scoringMode === "imp_table" ? "IMP stołowe" : tournament.scoringMode === "rubber" ? "Robrowy" : tournament.scoringMode}</span>
+              </div>
+              <div className="bg-yellow-500/10 border border-yellow-500/20 text-yellow-300 rounded-lg px-3 py-1.5" title="Wyniki liczone według zasad obowiązujących w chwili rozgrywki. Brak automatycznego przeliczania.">
+                Zasady historyczne — bez przeliczania
               </div>
               <div className="bg-secondary/50 rounded-lg px-3 py-1.5 border border-white/5">
                 Struktura: <span className="text-foreground font-medium">{tournament.tableCount} stołów · {tournament.roundCount} rund · {tournament.dealsPerRound} rozdań/rundę</span>
@@ -722,19 +742,6 @@ export default function TournamentDetail() {
             {tr("td.tab.stats")}
           </button>
         )}
-        {(isActive || isFinished) && (
-          <button
-            onClick={() => setActiveTab("ai")}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-              activeTab === "ai"
-                ? "bg-primary text-white shadow-lg shadow-primary/20"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <Sparkles className="h-4 w-4 mr-2 inline-block" />
-            {tr("td.tab.ai")}
-          </button>
-        )}
         <button
           onClick={() => setActiveTab("export")}
           className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
@@ -749,7 +756,6 @@ export default function TournamentDetail() {
       </div>
 
       {activeTab === "stats" && <TournamentStatsTab tournamentId={id} />}
-      {activeTab === "ai" && <TournamentAiTab tournamentId={id} isOrganizer={tournament.organizerId === user?.id} />}
       {activeTab === "export" && <TournamentExportTab tournamentId={id} joinCode={tournament.joinCode} />}
 
       {/* Stoły Tab */}

@@ -31,19 +31,25 @@ export function Sidebar() {
   ];
 
   return (
-    <div className="flex h-screen w-72 flex-col border-r border-white/5 bg-card/40 backdrop-blur-xl">
-      <div className="flex h-20 items-center px-8 border-b border-white/5">
+    <aside className="flex w-full shrink-0 flex-col border-b md:border-b-0 md:border-r border-white/5 bg-card/40 backdrop-blur-xl md:sticky md:top-0 md:h-screen md:w-72">
+      <div className="flex h-16 md:h-20 items-center justify-between gap-2 px-4 md:px-8 border-b border-white/5">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-cyan-500 shadow-lg shadow-primary/20">
+          <div className="flex h-8 w-8 md:h-10 md:w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-cyan-500 shadow-lg shadow-primary/20">
             <Swords className="h-5 w-5 text-white" />
           </div>
-          <span className="font-display text-xl font-bold tracking-tight text-white">BrydżTurniej</span>
+          <span className="font-display text-lg md:text-xl font-bold tracking-tight text-white">BrydżTurniej</span>
+        </div>
+        <div className="flex items-center gap-2 md:hidden">
+          <LangSwitcher compact />
+          <button onClick={handleLogout} disabled={logoutMutation.isPending} aria-label={t("nav.logout")} className="p-2 rounded-lg text-muted-foreground hover:text-destructive">
+            <LogOut className="h-5 w-5" />
+          </button>
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto py-8 px-4">
-        <div className="space-y-1">
-          <p className="px-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-4">
+      <nav aria-label={t("nav.menu")} className="md:flex-1 md:overflow-y-auto py-2 px-2 md:py-8 md:px-4">
+        <div className="grid grid-cols-4 gap-1 md:block md:space-y-1">
+          <p className="hidden md:block px-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-4">
             {t("nav.menu")}
           </p>
           {navItems.map((item) => {
@@ -53,7 +59,7 @@ export function Sidebar() {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "group flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all duration-200",
+                  "group flex flex-col md:flex-row items-center gap-1 md:gap-3 rounded-xl px-1 py-2 md:px-4 md:py-3 text-[11px] md:text-sm font-medium transition-all duration-200",
                   isActive
                     ? "bg-primary/10 text-primary"
                     : "text-muted-foreground hover:bg-white/5 hover:text-foreground"
@@ -65,9 +71,9 @@ export function Sidebar() {
             );
           })}
         </div>
-      </div>
+      </nav>
 
-      <div className="border-t border-white/5 p-4 space-y-3">
+      <div className="hidden md:block border-t border-white/5 p-4 space-y-3">
         <LangSwitcher />
         <div className="flex items-center gap-3 rounded-xl bg-white/5 p-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-slate-700 to-slate-600 text-sm font-bold text-white border border-white/10">
@@ -87,6 +93,6 @@ export function Sidebar() {
           {t("nav.logout")}
         </button>
       </div>
-    </div>
+    </aside>
   );
 }

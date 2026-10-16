@@ -35,7 +35,7 @@ export interface TournamentStandingsResponse {
 }
 
 router.get("/tournaments/:id/standings", requireAuth, async (req, res) => {
-  const { id } = req.params;
+  const id = String(req.params.id);
 
   const [tournament] = await db
     .select()

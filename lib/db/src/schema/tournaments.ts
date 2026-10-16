@@ -10,14 +10,14 @@ export const tournamentsTable = pgTable("tournaments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: varchar("name").notNull(),
   format: varchar("format", { enum: ["pairs", "individual", "mixed"] }).notNull().default("pairs"),
-  movementType: varchar("movement_type", { enum: ["mitchell", "howell"] }).notNull().default("mitchell"),
+  movementType: varchar("movement_type", { enum: ["mitchell", "howell", "individual_whist"] }).notNull().default("mitchell"),
   status: varchar("status", { enum: ["draft", "active", "finished"] }).notNull().default("draft"),
   tableCount: integer("table_count").notNull(),
   roundCount: integer("round_count").notNull(),
   dealsPerRound: integer("deals_per_round").notNull().default(4),
-  scoringMode: varchar("scoring_mode", { enum: ["imp_table", "matchpoints", "rubber"] }).notNull().default("imp_table"),
+  scoringMode: varchar("scoring_mode", { enum: ["imp_table", "matchpoints", "rubber", "cross_imp"] }).notNull().default("imp_table"),
   vulnerabilityMode: varchar("vulnerability_mode", {
-    enum: ["standard", "all_none", "ns_first", "ew_first", "both_first", "manual"],
+    enum: ["standard", "all_none", "ns_first", "ew_first", "both_first", "manual", "random"],
   })
     .notNull()
     .default("standard"),
@@ -70,13 +70,13 @@ export const insertTournamentSchema = createInsertSchema(tournamentsTable).omit(
 export const createTournamentSchema = z.object({
   name: z.string().min(2),
   format: z.enum(["pairs", "individual", "mixed"]),
-  movementType: z.enum(["mitchell", "howell"]).optional().default("mitchell"),
+  movementType: z.enum(["mitchell", "howell", "individual_whist"]).optional().default("individual_whist"),
   tableCount: z.number().int().min(1).max(20),
   roundCount: z.number().int().min(1).max(30),
   dealsPerRound: z.number().int().min(1).max(16),
-  scoringMode: z.enum(["imp_table", "matchpoints", "rubber"]),
+  scoringMode: z.literal("cross_imp"),
   vulnerabilityMode: z
-    .enum(["standard", "all_none", "ns_first", "ew_first", "both_first", "manual"])
+    .enum(["standard", "all_none", "ns_first", "ew_first", "both_first", "manual", "random"])
     .optional()
     .default("standard"),
 });

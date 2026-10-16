@@ -72,7 +72,7 @@ Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client insta
 - `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
 - Exports: `.` (pool, db, schema), `./schema` (schema only)
 
-Production migrations are handled by Replit when publishing. In development, we just use `pnpm --filter @workspace/db run push`, and we fallback to `pnpm --filter @workspace/db run push-force`.
+In development use `pnpm --filter @workspace/db run push` for additive schema changes. Never use a forced push to bypass destructive-change warnings without explicit consent. The API applies its additive startup migrations on deployment as well; preserve historical rows.
 
 ### `lib/api-spec` (`@workspace/api-spec`)
 
@@ -100,59 +100,36 @@ React + Vite frontend for the Bridge Tournament Manager. Key pages:
 - `/tournaments/:id` — Tournament detail with tabs: "Stoły" (tables setup) and "Plan rund" (round plan)
 - `/stol` or `/stol/:code` — Table view for players (join by code)
 
-Features implemented (Stage 1, 2 & 3):
-- Authentication (register/login/logout)
-- Player management (CRUD)
-- Tournament management: create, start (Rozpocznij), finish (Zakończ)
-- **Pairs format**: Mitchell movement (NS stays, EW rotates each round); odd table count uses bye pair
-- **Individual format**: Auto-assignment of 4 players per table (N/S/E/W) with group rotation algorithm:
-  - N group stays at home table; S shifts +1 table/round; E shifts +2 tables/round; W shifts -1 table/round
-  - Organizer view shows "Pula graczy" (player pool) instead of NS/EW table cards
-  - Start requires exactly tableCount × 4 players; seats are randomly auto-assigned at start
-  - Round plan shows N/S/E/W individual positions instead of NS/EW pair columns
-- Round plan view with deal info: dealer (N/E/S/W) and vulnerability (standard cycle 1-16)
-- Table view for players: shows current round assignments and deal info; supports N/S/E/W display for individual format
-- Player self-join flow: players join by code, get auto-assigned to player profile, see their table/seat
-- **Score entry** (Task #2): Players enter contract/result per board; organizer and own-table-only restrictions; correct bridge scoring (game bonus, slam bonus, doubled, redoubled, vulnerable/non-vulnerable); unique constraint per board; validation of undertricks
-- **IMP scoring + Live Rankings** (Task #3):
-  - `calculateTableImps(nsScore, ewScore)` — IMPs from score difference (NS vs EW at same table) via WBF threshold table (25 bands: 0→0, 20→1, ..., 4000→24); complete table with no skipped values
-  - `GET /tournaments/:id/standings` endpoint aggregates IMP totals per pair (pairs format) or per player (individual format), using round table assignments to track EW home table across rounds; only available for scoringMode="imp_table" (returns 422 otherwise)
-  - All pairs pre-initialized at 0 IMPs so standings are visible from tournament start
-  - "Ranking" tab in tournament detail (visible when active/finished + scoringMode="imp_table"): shows ranked standings table with medal icons for top 3, auto-refreshes every 15s when active, shows "Wyniki finalne" badge when finished
-  - "Ranking" section in table view (/stol/:code) for players: same live table, highlights own pair/player
-  - IMP values displayed alongside NS scores in the Results tab (organizer view) and in the Table view deal entries (blue for positive, orange for negative)
-  - `GET /tournaments/:id/standings` auth: organizer or any tournament participant; standings invalidated immediately on result save
+Current tournament mode:
+- New tournaments are individual **Average Cross-IMP**, with shared stored boards.
+- Verified eight-player Whist movement: two tables, 1–7 rounds; distinct partners every round. This is not classic fixed-pair Mitchell.
+- `@workspace/bridge-core` is the common raw-score / WBF / comparison implementation for browser previews and server saves.
+- Boards (52 unique cards, dealer, random persisted vulnerability) are prepared and reviewed before start. Cards are hidden during play.
+- Passed-out results always give 0 IMP at that table, count as evaluated, and remain a zero reference for other tables. Interrupted boards are excluded; unscored comparisons are null, never fabricated zeros.
+- Automatic synchronized round transitions, actual-round seat permissions, audited corrections/deletions and frozen finished tournaments.
+- Rankings track each player's sum, evaluated-board average, NS/EW contributions and ordinary non-AI statistics. CSV/JSON exports contain authorized state only.
+- Older formats remain visibly historical and are never silently converted into duplicate tournaments.
+- Detailed rules and sources: `docs/duplicate-tournaments.md`.
 
-### API Routes (api-server)
+### API Routes (api-server, all under `/api`)
 
-- `GET /tournaments/:id/standings` — IMP standings for pairs or individual format; requires auth (organizer or participant)
-- `POST /tournaments/:id/results` — Submit board result (own table or organizer)
-- `GET /tournaments/:id/results` — Get all results (with optional ?roundNumber&tableNumber filters)
-- `DELETE /tournaments/:id/results/:resultId` — Delete a result (organizer only)
+- `GET /tournaments/:id/duplicate` — role-filtered boards, movement, results, rankings and audit.
+- `POST /tournaments/:id/duplicate/boards` — idempotent preparation, draft only.
+- `PUT /tournaments/:id/duplicate/boards/:boardId` — validated pre-start deal editing.
+- `POST /tournaments/:id/duplicate/results` — atomic entry/correction and round readiness.
+- `DELETE /tournaments/:id/duplicate/results/:resultId` — organizer deletion, mandatory reason.
+- `PATCH /tournaments/:id/status` — start/finish; early finish marks missing boards interrupted.
+- Legacy `/results`, `/rounds`, `/standings`, `/analytics`, `/export` routes are only for historical modes, never for `cross_imp`.
+- Additive startup migrations create new tables without changing old results and fail explicitly on error.
+- Contracts live in OpenAPI; always regenerate rather than hand-edit generated hooks or models.
 
 ### `scripts` (`@workspace/scripts`)
 
 Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
 
-## Stage 6: Statistics, AI features, Export, Archive, i18n
+## Verification
 
-### Backend (`artifacts/api-server/src/routes/analytics.ts`)
-- `GET /tournaments/:id/analytics` — entity (pair/player) statistics: boardsPlayed, declarerBoards, defenseBoards, totalImps, avgImpPerBoard, slamsBid, slamsMade, doubledContracts, gamesBid, partScoreBoards, biggestWin/Loss, comebackScore (improvement second-half vs first-half), aggressionIndex (game+ contracts/board), stabilityIndex (1 − stdev/avgIMP), defenseIndex (avg IMP when defending), plus 5 fancy rankings (mostAggressive, mostStable, bestDefense, slamHunters, bestComeback).
-- `GET /tournaments/:id/export?format=csv|json` — CSV: round/table/board/level/suit/doubled/declarer/result/ns_score/table_imps_ns. JSON: tournament + analytics snapshot. Auth: organizer or participant.
-- `POST /tournaments/:id/ai/summary` — generates a 3–5 sentence narrative tournament summary in PL/EN via Anthropic claude-haiku-4-5.
-- `POST /tournaments/:id/ai/suspicious` — heuristic prefilter (score outliers, repeated max scores per pair) feeds AI for plain-language flag report. Organizer-only.
-- `POST /tournaments/:id/ai/coaching` — per-pair (or whole-tournament) coaching tips based on declarer/defense splits, slam attempts, aggression score.
-
-### Frontend
-- `lib/i18n.tsx` — minimal PL/EN provider (`I18nProvider`, `useI18n`). ~80 keys. Persisted in localStorage.
-- `components/layout/lang-switcher.tsx` — PL/EN toggle in sidebar.
-- `components/tournament-stats-tab.tsx` — entity-level table with sortable fancy stats columns + 5 fancy ranking cards.
-- `components/tournament-ai-tab.tsx` — three on-demand AI cards (summary / suspicious for organizer / coaching with pair selector).
-- `components/tournament-export-tab.tsx` — CSV/JSON download buttons + share-link copy (`/stol/:joinCode`).
-- `pages/tournaments.tsx` — Active/Draft/Archive/All filter tabs with counts.
-- `pages/tournament-detail.tsx` — added Stats/AI/Export tab buttons (Stats/AI shown when active or finished; Export always).
-- `lib/api-client-react/src/index.ts` — exports `customFetch` (used by Stage 6 components for ad-hoc endpoints not in OpenAPI yet).
-
-### Anthropic integration
-- Env: `AI_INTEGRATIONS_ANTHROPIC_BASE_URL`, `AI_INTEGRATIONS_ANTHROPIC_API_KEY` (provisioned via Replit AI Integrations).
-- Calls `${BASE_URL}/v1/messages` directly with `model: "claude-haiku-4-5"`, `max_tokens: 800`, system prompt enforces target language (PL or EN) and concise tone.
+- `pnpm run typecheck`
+- `pnpm --filter @workspace/api-server exec tsx --test src/tests/duplicate.test.ts`
+- Database tests roll back fixtures or remove their own UUID-scoped temporary data; existing users and results are preserved.
+- The application has no AI endpoints, prompts, coaching or model calls.

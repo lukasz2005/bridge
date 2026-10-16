@@ -3,6 +3,7 @@
   "compileOnSave": false,
   "files": [],
   "references": [
+    { "path": "./lib/bridge-core" },
     {
       "path": "./lib/db"
     },

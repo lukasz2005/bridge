@@ -5,7 +5,7 @@ import type { User } from "@workspace/db";
 declare module "express-serve-static-core" {
   interface Request {
     user?: Omit<User, "passwordHash">;
-    isAuthenticated(): this is AuthenticatedRequest;
+    isAuthenticated(): boolean;
   }
 
   interface AuthenticatedRequest extends Request {

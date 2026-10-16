@@ -15,6 +15,7 @@
     }
   },
   "references": [
+    { "path": "../../lib/bridge-core" },
     {
       "path": "../../lib/api-client-react"
     }

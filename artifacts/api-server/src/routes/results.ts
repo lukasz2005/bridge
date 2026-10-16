@@ -51,7 +51,7 @@ const submitResultSchema = z.object({
 const router: IRouter = Router();
 
 router.post("/tournaments/:id/results", requireAuth, async (req, res) => {
-  const { id } = req.params;
+  const id = String(req.params.id);
   const userId = req.user!.id;
 
   const [tournament] = await db
@@ -260,7 +260,7 @@ router.post("/tournaments/:id/results", requireAuth, async (req, res) => {
 });
 
 router.get("/tournaments/:id/results/:resultId/history", requireAuth, async (req, res) => {
-  const { id, resultId } = req.params;
+  const { id, resultId } = req.params as Record<string, string>;
   const userId = req.user!.id;
 
   const [tournament] = await db
@@ -318,7 +318,7 @@ router.get("/tournaments/:id/results/:resultId/history", requireAuth, async (req
 });
 
 router.get("/tournaments/:id/results", requireAuth, async (req, res) => {
-  const { id } = req.params;
+  const id = String(req.params.id);
   const userId = req.user!.id;
 
   const [tournament] = await db
@@ -371,7 +371,7 @@ router.get("/tournaments/:id/results", requireAuth, async (req, res) => {
 });
 
 router.delete("/tournaments/:id/results/:resultId", requireAuth, async (req, res) => {
-  const { id, resultId } = req.params;
+  const { id, resultId } = req.params as Record<string, string>;
 
   const [tournament] = await db
     .select()

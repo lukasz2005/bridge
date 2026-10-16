@@ -5,8 +5,12 @@
  * Bridge Tournament Manager API
  * OpenAPI spec version: 0.1.0
  */
+import type { CreateTournamentRequestMovementType } from "./createTournamentRequestMovementType";
+import type { CreateTournamentRequestVulnerabilityMode } from "./createTournamentRequestVulnerabilityMode";
 
 export interface CreateTournamentRequest {
+  movementType?: CreateTournamentRequestMovementType;
+  vulnerabilityMode?: CreateTournamentRequestVulnerabilityMode;
   name: string;
   format: string;
   tableCount: number;

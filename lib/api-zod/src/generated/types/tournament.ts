@@ -5,8 +5,14 @@
  * Bridge Tournament Manager API
  * OpenAPI spec version: 0.1.0
  */
+import type { TournamentTableNames } from "./tournamentTableNames";
 
 export interface Tournament {
+  movementType?: string;
+  vulnerabilityMode?: string;
+  tableNames?: TournamentTableNames;
+  /** @nullable */
+  currentRound?: number | null;
   id: string;
   name: string;
   format: string;

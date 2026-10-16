@@ -10,6 +10,8 @@ import {
   useSubmitTournamentResult,
   useGetResultHistory,
   getJoinTournamentQueryKey,
+  getGetDuplicateStateQueryKey,
+  getGetTournamentQueryKey,
   getTournamentResultsQueryKey,
   getTournamentStandingsQueryKey,
   getResultHistoryQueryKey,
@@ -43,6 +45,7 @@ import {
   ArrowDownToLine,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DuplicateTournamentPanel } from "@/components/duplicate/duplicate-tournament-panel";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -915,13 +918,14 @@ function TournamentView({ code }: { code: string }) {
   const { data: tournament, isLoading, isError, refetch, isFetching } = useJoinTournament(code);
   const selfJoinMutation = useSelfJoinTournament();
   const { data: resultsData } = useGetTournamentResults(tournament?.id ?? "", {
-    query: { enabled: !!tournament?.id && tournament.status !== "draft" },
+    query: { enabled: !!tournament?.id && tournament.status !== "draft" && tournament.scoringMode !== "cross_imp", queryKey: getTournamentResultsQueryKey(tournament?.id ?? "") },
   });
 
   const { data: standingsData } = useGetTournamentStandings(tournament?.id ?? "", {
     query: {
-      enabled: !!tournament?.id && tournament.status !== "draft" && (tournament.scoringMode === "imp_table" || tournament.scoringMode === "rubber"),
+      enabled: !!tournament?.id && tournament.status !== "draft" && tournament.scoringMode !== "cross_imp" && (tournament.scoringMode === "imp_table" || tournament.scoringMode === "rubber"),
       refetchInterval: tournament?.status === "active" ? 15_000 : false,
+      queryKey: getTournamentStandingsQueryKey(tournament?.id ?? ""),
     },
   });
 
@@ -929,6 +933,10 @@ function TournamentView({ code }: { code: string }) {
     selfJoinMutation.mutate({ code }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getJoinTournamentQueryKey(code) });
+        if (tournament?.id) {
+          queryClient.invalidateQueries({ queryKey: getGetDuplicateStateQueryKey(tournament.id) });
+          queryClient.invalidateQueries({ queryKey: getGetTournamentQueryKey(tournament.id) });
+        }
       },
     });
   };
@@ -980,6 +988,7 @@ function TournamentView({ code }: { code: string }) {
     if (s === "imp_table") return "IMP stołowe";
     if (s === "matchpoints") return "Maxy";
     if (s === "rubber") return "Robrowy";
+    if (s === "cross_imp") return "Cross-IMP (indywidualny)";
     return s;
   };
 
@@ -1026,6 +1035,9 @@ function TournamentView({ code }: { code: string }) {
               <span className="bg-secondary/50 border border-white/5 rounded-lg px-3 py-1.5">
                 Punktacja: <span className="font-medium text-foreground">{scoringLabel(tournament.scoringMode)}</span>
               </span>
+              {tournament.scoringMode !== "cross_imp" && (
+                <span className="bg-yellow-500/10 border border-yellow-500/20 text-yellow-300 rounded-lg px-3 py-1.5">Zasady historyczne — bez przeliczania</span>
+              )}
               <span className="bg-secondary/50 border border-white/5 rounded-lg px-3 py-1.5">
                 {tournament.tableCount} stołów · {tournament.roundCount} rund · {tournament.dealsPerRound} rozdań
               </span>
@@ -1115,6 +1127,9 @@ function TournamentView({ code }: { code: string }) {
         </div>
       )}
 
+      {tournament.scoringMode === "cross_imp" ? (
+        amIRegistered || tournament.status !== "draft" ? <DuplicateTournamentPanel tournamentId={tournament.id} players={tournament.players} /> : null
+      ) : (<>
       {isActive && (
         <RoundInfoPanel
           tournamentId={tournament.id}
@@ -1284,6 +1299,7 @@ function TournamentView({ code }: { code: string }) {
           )}
         </div>
       )}
+      </>)}
     </div>
   );
 }

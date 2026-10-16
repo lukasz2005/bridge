@@ -12,6 +12,197 @@ tags:
   - name: players
   - name: tournaments
 paths:
+  /join/{code}/self:
+    post:
+      operationId: selfJoinTournament
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Registered
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuccessResponse" }
+  /tournaments/{id}/status:
+    patch:
+      operationId: updateTournamentStatus
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateTournamentStatusRequest" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tournament" }
+  /tournaments/{id}/round:
+    patch:
+      operationId: updateTournamentRound
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateTournamentRoundRequest" }
+      responses:
+        "200":
+          description: Updated legacy round
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tournament" }
+  /tournaments/{id}/table-names:
+    put:
+      operationId: updateTableNames
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateTableNamesRequest" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tournament" }
+  /tournaments/{id}/rounds:
+    get:
+      operationId: getTournamentRounds
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Legacy round plan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TournamentRoundsResponse" }
+  /tournaments/{id}/results:
+    get:
+      operationId: readLegacyResults
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Legacy results
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TournamentResultsResponse" }
+    post:
+      operationId: writeLegacyResult
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SubmitResultRequest" }
+      responses:
+        "200":
+          description: Legacy result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BoardResult" }
+  /tournaments/{id}/results/{resultId}/history:
+    get:
+      operationId: readLegacyHistory
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: resultId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Legacy audit
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResultHistoryResponse" }
+  /tournaments/{id}/standings:
+    get:
+      operationId: readLegacyStandings
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Legacy standings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TournamentStandingsResponse" }
+  /tournaments/{id}/duplicate:
+    get:
+      operationId: getDuplicateState
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Role-filtered duplicate tournament state; hands and comparisons remain hidden until authorized.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DuplicateState" }
+  /tournaments/{id}/duplicate/boards:
+    post:
+      operationId: prepareDuplicateBoards
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Boards prepared before start
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DuplicateState" }
+  /tournaments/{id}/duplicate/boards/{boardId}:
+    put:
+      operationId: updateDuplicateBoard
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: boardId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DuplicateBoardInput" }
+      responses:
+        "200":
+          description: Validated board saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DuplicateState" }
+  /tournaments/{id}/duplicate/results:
+    post:
+      operationId: saveDuplicateResult
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DuplicateResultInput" }
+      responses:
+        "200":
+          description: Atomic result save and synchronized round update
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DuplicateState" }
+  /tournaments/{id}/duplicate/results/{resultId}:
+    delete:
+      operationId: deleteDuplicateResult
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: resultId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DuplicateReason" }
+      responses:
+        "200":
+          description: Result deleted with audit and recalculated scores
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DuplicateState" }
   /healthz:
     get:
       operationId: healthCheck
@@ -359,6 +550,269 @@ paths:
 
 components:
   schemas:
+    UpdateTournamentStatusRequest:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [start, finish] }
+    UpdateTournamentRoundRequest:
+      type: object
+      required: [currentRound]
+      properties:
+        currentRound: { type: integer }
+    UpdateTableNamesRequest:
+      type: object
+      additionalProperties: { type: string }
+    PlayerBasic:
+      type: object
+      required: [fullName]
+      properties:
+        id: { type: string }
+        fullName: { type: string }
+        nickname: { type: [string, "null"] }
+    DealInfo:
+      type: object
+      required: [dealNumber, absoluteBoardNumber, dealer, vulnerability, vulnerabilityLabel]
+      properties:
+        dealNumber: { type: integer }
+        absoluteBoardNumber: { type: integer }
+        dealer: { type: string, enum: [N, E, S, W] }
+        vulnerability: { type: string, enum: [none, ns, ew, both] }
+        vulnerabilityLabel: { type: string }
+    RoundTableAssignment:
+      type: object
+      required: [tableNumber, tableName, nsPair, ewPair, ewSourceTable, isBye, deals]
+      properties:
+        tableNumber: { type: integer }
+        tableName: { type: string }
+        nsPair: { type: array, items: { $ref: "#/components/schemas/PlayerBasic" } }
+        ewPair: { type: array, items: { $ref: "#/components/schemas/PlayerBasic" } }
+        ewSourceTable: { type: integer }
+        isBye: { type: boolean }
+        deals: { type: array, items: { $ref: "#/components/schemas/DealInfo" } }
+    RoundPlan:
+      type: object
+      required: [roundNumber, tables]
+      properties:
+        roundNumber: { type: integer }
+        tables: { type: array, items: { $ref: "#/components/schemas/RoundTableAssignment" } }
+    TournamentRoundsResponse:
+      type: object
+      required: [tournamentId, vulnerabilityMode, rounds]
+      properties:
+        tournamentId: { type: string }
+        format: { type: string }
+        currentRound: { type: [integer, "null"] }
+        vulnerabilityMode: { type: string }
+        rounds: { type: array, items: { $ref: "#/components/schemas/RoundPlan" } }
+    SubmitResultRequest:
+      type: object
+      required: [roundNumber, tableNumber, absoluteBoardNumber, level, suit, doubled, declarer, result]
+      properties:
+        roundNumber: { type: integer }
+        tableNumber: { type: integer }
+        absoluteBoardNumber: { type: integer }
+        level: { type: integer }
+        suit: { type: string, enum: [C, D, H, S, NT] }
+        doubled: { type: string, enum: [none, doubled, redoubled] }
+        declarer: { type: string, enum: [N, S, E, W] }
+        result: { type: integer }
+        reason: { type: string }
+    BoardResultChangePayload:
+      type: object
+      required: [level, suit, doubled, declarer, result, nsScore]
+      properties:
+        level: { type: integer }
+        suit: { type: string, enum: [C, D, H, S, NT] }
+        doubled: { type: string, enum: [none, doubled, redoubled] }
+        declarer: { type: string, enum: [N, S, E, W] }
+        result: { type: integer }
+        nsScore: { type: integer }
+    BoardResult:
+      allOf:
+        - { $ref: "#/components/schemas/SubmitResultRequest" }
+        - type: object
+          required: [id, tournamentId, nsScore, createdAt, updatedAt]
+          properties:
+            id: { type: string }
+            tournamentId: { type: string }
+            nsScore: { type: integer }
+            createdAt: { type: string }
+            updatedAt: { type: string }
+    BoardResultChange:
+      type: object
+      required: [id, resultId, tournamentId, roundNumber, tableNumber, absoluteBoardNumber, changedByUserId, changedByLabel, reason, oldData, newData, createdAt]
+      properties:
+        id: { type: string }
+        resultId: { type: string }
+        tournamentId: { type: string }
+        roundNumber: { type: integer }
+        tableNumber: { type: integer }
+        absoluteBoardNumber: { type: integer }
+        changedByUserId: { type: string }
+        changedByLabel: { type: [string, "null"] }
+        reason: { type: string }
+        oldData: { $ref: "#/components/schemas/BoardResultChangePayload" }
+        newData: { $ref: "#/components/schemas/BoardResultChangePayload" }
+        createdAt: { type: string }
+    ResultHistoryResponse:
+      type: object
+      required: [resultId, changes]
+      properties:
+        resultId: { type: string }
+        changes: { type: array, items: { $ref: "#/components/schemas/BoardResultChange" } }
+    TournamentResultsResponse:
+      type: object
+      required: [tournamentId, results, progress]
+      properties:
+        tournamentId: { type: string }
+        results: { type: array, items: { $ref: "#/components/schemas/BoardResult" } }
+        progress:
+          type: object
+          required: [entered, total]
+          properties:
+            entered: { type: integer }
+            total: { type: integer }
+    StandingEntry:
+      type: object
+      required: [rank, pairId, side, players, totalImps, boardsPlayed]
+      properties:
+        rank: { type: integer }
+        pairId: { type: string }
+        side: { type: string, enum: [NS, EW, individual] }
+        homeTable: { type: integer }
+        playerId: { type: string }
+        players: { type: array, items: { $ref: "#/components/schemas/PlayerBasic" } }
+        totalImps: { type: number }
+        boardsPlayed: { type: integer }
+    TournamentStandingsResponse:
+      type: object
+      required: [tournamentId, format, isFinished, standings]
+      properties:
+        tournamentId: { type: string }
+        format: { type: string }
+        isFinished: { type: boolean }
+        standings: { type: array, items: { $ref: "#/components/schemas/StandingEntry" } }
+    DuplicateReason:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 280 }
+    DuplicateHands:
+      type: object
+      required: [N, S, E, W]
+      properties:
+        N: { type: array, items: { type: string }, minItems: 13, maxItems: 13 }
+        S: { type: array, items: { type: string }, minItems: 13, maxItems: 13 }
+        E: { type: array, items: { type: string }, minItems: 13, maxItems: 13 }
+        W: { type: array, items: { type: string }, minItems: 13, maxItems: 13 }
+    DuplicateBoardInput:
+      type: object
+      required: [dealer, vulnerability, hands]
+      properties:
+        dealer: { type: string, enum: [N, S, E, W] }
+        vulnerability: { type: string, enum: [none, ns, ew, both] }
+        hands: { $ref: "#/components/schemas/DuplicateHands" }
+    DuplicateBoard:
+      type: object
+      required: [id, boardNumber, roundNumber, dealer, vulnerability]
+      properties:
+        id: { type: string }
+        boardNumber: { type: integer }
+        roundNumber: { type: integer }
+        dealer: { type: string, enum: [N, S, E, W] }
+        vulnerability: { type: string, enum: [none, ns, ew, both] }
+        hands: { $ref: "#/components/schemas/DuplicateHands" }
+    DuplicateResultInput:
+      type: object
+      required: [boardId, tableNumber, status]
+      properties:
+        boardId: { type: string }
+        tableNumber: { type: integer, minimum: 1 }
+        status: { type: string, enum: [played, passed_out, interrupted] }
+        level: { type: integer, minimum: 1, maximum: 7 }
+        suit: { type: string, enum: [C, D, H, S, NT] }
+        doubled: { type: string, enum: [none, doubled, redoubled] }
+        declarer: { type: string, enum: [N, S, E, W] }
+        tricks: { type: integer, minimum: 0, maximum: 13 }
+        reason: { type: string, minLength: 3, maxLength: 280 }
+    DuplicateResult:
+      type: object
+      required: [id, boardId, boardNumber, tableNumber, roundNumber, status, nsScore, nsImps, history]
+      properties:
+        id: { type: string }
+        boardId: { type: string }
+        boardNumber: { type: integer }
+        tableNumber: { type: integer }
+        roundNumber: { type: integer }
+        status: { type: string, enum: [played, passed_out, interrupted] }
+        level: { type: [integer, "null"] }
+        suit: { type: [string, "null"] }
+        doubled: { type: [string, "null"] }
+        declarer: { type: [string, "null"] }
+        tricks: { type: [integer, "null"] }
+        nsScore: { type: [integer, "null"] }
+        nsImps: { type: [number, "null"] }
+        history:
+          type: array
+          items: { $ref: "#/components/schemas/DuplicateAudit" }
+    DuplicateAudit:
+      type: object
+      required: [reason, createdAt, oldData, newData]
+      properties:
+        reason: { type: string }
+        createdAt: { type: string }
+        oldData: { type: object, additionalProperties: true }
+        newData: { type: object, additionalProperties: true }
+    DuplicateSeat:
+      type: object
+      required: [roundNumber, tableNumber, N, S, E, W, ready]
+      properties:
+        roundNumber: { type: integer }
+        tableNumber: { type: integer }
+        N: { type: string }
+        S: { type: string }
+        E: { type: string }
+        W: { type: string }
+        ready: { type: boolean }
+    DuplicateStanding:
+      type: object
+      required: [playerId, name, rank, totalImps, averageImps, played, evaluated, declared, made, defended, passed, nsImps, ewImps, nsEvaluated, ewEvaluated]
+      properties:
+        playerId: { type: string }
+        name: { type: string }
+        rank: { type: integer }
+        totalImps: { type: number }
+        averageImps: { type: [number, "null"] }
+        played: { type: integer }
+        evaluated: { type: integer }
+        declared: { type: integer }
+        made: { type: integer }
+        defended: { type: integer }
+        passed: { type: integer }
+        nsImps: { type: number }
+        ewImps: { type: number }
+        nsEvaluated: { type: integer }
+        ewEvaluated: { type: integer }
+    DuplicateState:
+      type: object
+      required: [tournamentId, status, currentRound, roundCount, dealsPerRound, isOrganizer, myPlayerIds, boards, seats, results, standings, standingsVisible, allReady, provisional]
+      properties:
+        audit: { type: array, items: { $ref: "#/components/schemas/DuplicateAudit" } }
+        tournamentId: { type: string }
+        status: { type: string, enum: [draft, active, finished] }
+        currentRound: { type: integer }
+        roundCount: { type: integer }
+        dealsPerRound: { type: integer }
+        isOrganizer: { type: boolean }
+        myPlayerIds: { type: array, items: { type: string } }
+        boards: { type: array, items: { $ref: "#/components/schemas/DuplicateBoard" } }
+        seats: { type: array, items: { $ref: "#/components/schemas/DuplicateSeat" } }
+        results: { type: array, items: { $ref: "#/components/schemas/DuplicateResult" } }
+        standings: { type: array, items: { $ref: "#/components/schemas/DuplicateStanding" } }
+        standingsVisible: { type: boolean }
+        allReady: { type: boolean }
+        provisional: { type: boolean }
     HealthStatus:
       type: object
       properties:
@@ -460,6 +914,10 @@ components:
     Tournament:
       type: object
       properties:
+        movementType: { type: string }
+        vulnerabilityMode: { type: string }
+        tableNames: { type: object, additionalProperties: { type: string } }
+        currentRound: { type: [integer, "null"] }
         id:
           type: string
         name:
@@ -487,6 +945,10 @@ components:
     TournamentDetail:
       type: object
       properties:
+        movementType: { type: string }
+        vulnerabilityMode: { type: string }
+        tableNames: { type: object, additionalProperties: { type: string } }
+        currentRound: { type: [integer, "null"] }
         id:
           type: string
         name:
@@ -558,6 +1020,8 @@ components:
     CreateTournamentRequest:
       type: object
       properties:
+        movementType: { type: string, enum: [individual_whist] }
+        vulnerabilityMode: { type: string, enum: [random] }
         name:
           type: string
         format:
@@ -575,6 +1039,13 @@ components:
     TournamentPublic:
       type: object
       properties:
+        movementType: { type: string }
+        vulnerabilityMode: { type: string }
+        tableNames: { type: object, additionalProperties: { type: string } }
+        currentRound: { type: [integer, "null"] }
+        myPlayerId: { type: [string, "null"] }
+        myTableNumber: { type: [integer, "null"] }
+        mySide: { type: [string, "null"] }
         id:
           type: string
         name:

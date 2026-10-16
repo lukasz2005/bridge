@@ -260,7 +260,7 @@ function computeEntities(
 
   /** Distribute a board result to the relevant positions. */
   for (const r of results) {
-    const imp = calculateTableImps(r.nsScore, -r.nsScore);
+    const imp = calculateTableImps(r.nsScore);
     const decl = r.declarer as Direction;
     const declaringSide: "NS" | "EW" = decl === "N" || decl === "S" ? "NS" : "EW";
     const made = r.result >= 0;
@@ -400,7 +400,7 @@ function rankBy<T>(arr: EntityStats[], picker: (e: EntityStats) => number, take 
 }
 
 router.get("/tournaments/:id/analytics", requireAuth, async (req, res) => {
-  const { id } = req.params;
+  const id = String(req.params.id);
   const ctx = await loadTournamentContext(id);
   if (!ctx) {
     res.status(404).json({ error: "Tournament not found" });
@@ -453,7 +453,7 @@ router.get("/tournaments/:id/analytics", requireAuth, async (req, res) => {
 // ─── Export ────────────────────────────────────────────────────────────────
 
 router.get("/tournaments/:id/export", requireAuth, async (req, res) => {
-  const { id } = req.params;
+  const id = String(req.params.id);
   const format = ((req.query.format as string) ?? "json").toLowerCase();
   const ctx = await loadTournamentContext(id);
   if (!ctx) {
@@ -491,7 +491,7 @@ router.get("/tournaments/:id/export", requireAuth, async (req, res) => {
     const lines = ctx.results
       .sort((a, b) => a.roundNumber - b.roundNumber || a.tableNumber - b.tableNumber || a.absoluteBoardNumber - b.absoluteBoardNumber)
       .map((r) => {
-        const imp = calculateTableImps(r.nsScore, -r.nsScore);
+      const imp = calculateTableImps(r.nsScore);
         return [
           r.roundNumber, r.tableNumber, r.absoluteBoardNumber, r.level,
           r.suit, r.doubled, r.declarer, r.result, r.nsScore, imp,
@@ -525,191 +525,6 @@ router.get("/tournaments/:id/export", requireAuth, async (req, res) => {
     results: ctx.results,
     analytics: entities,
   });
-});
-
-// ─── AI features ───────────────────────────────────────────────────────────
-
-async function callClaude(systemPrompt: string, userPrompt: string, maxTokens = 800): Promise<string> {
-  const baseUrl = process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL;
-  const apiKey = process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY;
-  if (!baseUrl || !apiKey) {
-    throw new Error("Anthropic AI integration not configured");
-  }
-  const url = `${baseUrl.replace(/\/$/, "")}/v1/messages`;
-  const r = await fetch(url, {
-    method: "POST",
-    headers: {
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "claude-haiku-4-5",
-      max_tokens: maxTokens,
-      system: systemPrompt,
-      messages: [{ role: "user", content: userPrompt }],
-    }),
-  });
-  if (!r.ok) {
-    const text = await r.text();
-    throw new Error(`Anthropic ${r.status}: ${text.slice(0, 300)}`);
-  }
-  const data: any = await r.json();
-  const text = (data.content ?? []).map((c: any) => c.text ?? "").join("").trim();
-  return text || "(brak odpowiedzi)";
-}
-
-router.post("/tournaments/:id/ai/summary", requireAuth, async (req, res) => {
-  const { id } = req.params;
-  const lang = ((req.body?.lang as string) ?? "pl").toLowerCase() === "en" ? "en" : "pl";
-  const ctx = await loadTournamentContext(id);
-  if (!ctx) {
-    res.status(404).json({ error: "Tournament not found" });
-    return;
-  }
-  if (!(await checkAccess(req, id, ctx.tournament.organizerId))) {
-    res.status(403).json({ error: "Forbidden" });
-    return;
-  }
-
-  const entities = computeEntities(ctx.tournament, ctx.results, ctx.tournamentPlayerRows, ctx.assignmentMap);
-  const top = entities.slice(0, 5).map((e) => ({
-    name: e.label,
-    imps: e.totalImps,
-    boards: e.boardsPlayed,
-    fav: e.favoriteContract,
-  }));
-
-  const sys = lang === "en"
-    ? "You are a friendly bridge tournament commentator. Keep it warm, concise, max 5 short paragraphs. Reply in English."
-    : "Jesteś sympatycznym komentatorem turnieju brydżowego. Pisz ciepło, zwięźle, maks. 5 krótkich akapitów. Odpowiedz po polsku.";
-
-  const user = JSON.stringify({
-    name: ctx.tournament.name,
-    format: ctx.tournament.format,
-    status: ctx.tournament.status,
-    rounds: ctx.tournament.roundCount,
-    boardsEntered: ctx.results.length,
-    top,
-    rankings: {
-      slams: entities.filter((e) => e.slamsBid > 0).slice(0, 3).map((e) => ({ name: e.label, slamsBid: e.slamsBid, slamsMade: e.slamsMade })),
-      aggression: [...entities].sort((a, b) => b.aggressionScore - a.aggressionScore).slice(0, 3).map((e) => ({ name: e.label, score: e.aggressionScore })),
-      stability: [...entities].filter((e) => e.boardsPlayed > 3).sort((a, b) => a.stabilityStdev - b.stabilityStdev).slice(0, 3).map((e) => ({ name: e.label, stdev: e.stabilityStdev })),
-    },
-  });
-
-  try {
-    const text = await callClaude(sys, user, 700);
-    res.json({ summary: text });
-  } catch (e: any) {
-    res.status(502).json({ error: e.message ?? "AI error" });
-  }
-});
-
-router.post("/tournaments/:id/ai/suspicious", requireAuth, async (req, res) => {
-  const { id } = req.params;
-  const lang = ((req.body?.lang as string) ?? "pl").toLowerCase() === "en" ? "en" : "pl";
-  const ctx = await loadTournamentContext(id);
-  if (!ctx) {
-    res.status(404).json({ error: "Tournament not found" });
-    return;
-  }
-  if (ctx.tournament.organizerId !== req.user!.id) {
-    res.status(403).json({ error: "Forbidden" });
-    return;
-  }
-
-  // Heuristic candidates first — feed only suspicious ones to AI
-  const candidates: Array<{ row: any; reasons: string[] }> = [];
-  for (const r of ctx.results) {
-    const reasons: string[] = [];
-    // grand slam doubled redoubled?
-    if (r.level === 7 && r.doubled !== "none") reasons.push("Wielki szlem z kontrą/rekontrą");
-    // big undertricks (>= 5)
-    if (r.result <= -5) reasons.push(`Bardzo duży wpadek (${r.result})`);
-    // 7-level made non-vul, no NT, may want check
-    if (r.level === 7 && r.result >= 0) reasons.push("Wielki szlem zrealizowany — warto potwierdzić");
-    // overtrick beyond 7 (validation should block, but keep)
-    if (r.result + r.level > 7 && r.result > 0) reasons.push("Nadróbka przekraczająca 7 lew");
-    // huge swing
-    const imp = calculateTableImps(r.nsScore, -r.nsScore);
-    if (Math.abs(imp) >= 22) reasons.push(`Bardzo duże IMP-y na rozdaniu (${imp})`);
-    // doubled partscore (1- or 2-level made with redouble)
-    if (r.level <= 2 && r.doubled === "redoubled") reasons.push("Częściówka z rekontrą");
-    if (reasons.length > 0) candidates.push({ row: r, reasons });
-  }
-
-  if (candidates.length === 0) {
-    res.json({
-      flagged: [],
-      summary: lang === "en"
-        ? "No suspicious entries detected by heuristics."
-        : "Heurystyki nie wykryły podejrzanych wpisów.",
-    });
-    return;
-  }
-
-  const sys = lang === "en"
-    ? "You are a bridge data quality reviewer. Given suspicious board entries, briefly explain (1 short sentence each) why each looks unusual and whether to verify. Plain text. Reply in English."
-    : "Jesteś recenzentem jakości danych w brydżu. Dla podejrzanych wpisów rozdań krótko (po 1 zdaniu) wyjaśnij, dlaczego są nietypowe i czy warto je zweryfikować. Czysty tekst. Odpowiedz po polsku.";
-
-  const userPayload = candidates.slice(0, 25).map((c) => ({
-    round: c.row.roundNumber,
-    table: c.row.tableNumber,
-    board: c.row.absoluteBoardNumber,
-    contract: `${c.row.level}${c.row.suit}${c.row.doubled === "doubled" ? "X" : c.row.doubled === "redoubled" ? "XX" : ""} by ${c.row.declarer}`,
-    result: c.row.result,
-    nsScore: c.row.nsScore,
-    flags: c.reasons,
-  }));
-
-  try {
-    const text = await callClaude(sys, JSON.stringify(userPayload), 800);
-    res.json({
-      flagged: candidates.map((c) => ({
-        resultId: c.row.id,
-        round: c.row.roundNumber,
-        table: c.row.tableNumber,
-        board: c.row.absoluteBoardNumber,
-        reasons: c.reasons,
-      })),
-      summary: text,
-    });
-  } catch (e: any) {
-    res.status(502).json({ error: e.message ?? "AI error" });
-  }
-});
-
-router.post("/tournaments/:id/ai/coaching", requireAuth, async (req, res) => {
-  const { id } = req.params;
-  const lang = ((req.body?.lang as string) ?? "pl").toLowerCase() === "en" ? "en" : "pl";
-  const pairId = (req.body?.pairId as string) ?? null;
-  const ctx = await loadTournamentContext(id);
-  if (!ctx) {
-    res.status(404).json({ error: "Tournament not found" });
-    return;
-  }
-  if (!(await checkAccess(req, id, ctx.tournament.organizerId))) {
-    res.status(403).json({ error: "Forbidden" });
-    return;
-  }
-  const entities = computeEntities(ctx.tournament, ctx.results, ctx.tournamentPlayerRows, ctx.assignmentMap);
-  const target = pairId ? entities.find((e) => e.pairId === pairId) : entities[0];
-  if (!target) {
-    res.status(404).json({ error: "No data" });
-    return;
-  }
-
-  const sys = lang === "en"
-    ? "You are a friendly bridge coach. Based on the player's stats from one tournament, give 3-5 short bullet tips on what to work on. Direct, encouraging, technical when relevant. Reply in English."
-    : "Jesteś sympatycznym trenerem brydża. Na podstawie statystyk z jednego turnieju podaj 3–5 krótkich wskazówek (lista), nad czym warto pracować. Bezpośrednio, motywująco, technicznie gdy trzeba. Odpowiedz po polsku.";
-
-  try {
-    const text = await callClaude(sys, JSON.stringify(target), 600);
-    res.json({ pairId: target.pairId, label: target.label, tips: text });
-  } catch (e: any) {
-    res.status(502).json({ error: e.message ?? "AI error" });
-  }
 });
 
 export default router;

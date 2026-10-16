@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { useGetTournaments, useCreateTournament, getGetTournamentsQueryKey } from "@workspace/api-client-react";
+import { validateConfiguration } from "@workspace/bridge-core";
 import { useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
@@ -17,22 +18,17 @@ import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/lib/i18n";
 
-const createTournamentSchema = z.object({
-  name: z.string().min(2, "Podaj nazwę turnieju"),
-  format: z.enum(["pairs", "individual", "mixed"]),
-  movementType: z.enum(["mitchell", "howell"]),
-  tableCount: z.coerce.number().int().min(1).max(20),
-  roundCount: z.coerce.number().int().min(1).max(30),
-  dealsPerRound: z.coerce.number().int().min(1).max(16),
-  scoringMode: z.enum(["imp_table", "rubber"]),
-  vulnerabilityMode: z.enum([
-    "standard",
-    "all_none",
-    "ns_first",
-    "ew_first",
-    "both_first",
-  ]),
-});
+const createTournamentSchema = z
+  .object({
+    name: z.string().trim().min(2, "Podaj nazwę turnieju"),
+    tableCount: z.coerce.number().int(),
+    roundCount: z.coerce.number().int(),
+    dealsPerRound: z.coerce.number().int().min(1, "Min. 1 rozdanie").max(8, "Maks. 8 rozdań na rundę"),
+  })
+  .superRefine((v, ctx) => {
+    const msg = validateConfiguration(v.tableCount, v.roundCount);
+    if (msg) ctx.addIssue({ code: z.ZodIssueCode.custom, message: msg, path: [v.tableCount !== 2 ? "tableCount" : "roundCount"] });
+  });
 
 type CreateTournamentForm = z.infer<typeof createTournamentSchema>;
 type FilterTab = "active" | "draft" | "archive" | "all";
@@ -47,26 +43,24 @@ export default function Tournaments() {
 
   const form = useForm<CreateTournamentForm>({
     resolver: zodResolver(createTournamentSchema),
-    defaultValues: {
-      format: "pairs",
-      movementType: "howell",
-      tableCount: 2,
-      roundCount: 4,
-      dealsPerRound: 4,
-      scoringMode: "imp_table",
-      vulnerabilityMode: "standard",
-    }
+    defaultValues: { name: "", tableCount: 2, roundCount: 7, dealsPerRound: 2 },
   });
-
-  const watchedFormat = form.watch("format");
-  const watchedScoring = form.watch("scoringMode");
 
   const onSubmit = (data: CreateTournamentForm) => {
     createMutation.mutate(
-      { data },
+      {
+        data: {
+          ...data,
+          format: "individual",
+          scoringMode: "cross_imp",
+          movementType: "individual_whist",
+          vulnerabilityMode: "random",
+        },
+      },
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getGetTournamentsQueryKey() });
+          queryClient.invalidateQueries({ predicate: (q) => typeof q.queryKey[0] === "string" && ((q.queryKey[0] as string).startsWith("/api/join/") || (q.queryKey[0] as string).startsWith("/api/tournaments")) });
           setIsCreateOpen(false);
           form.reset();
         }
@@ -173,7 +167,10 @@ export default function Tournaments() {
                   <h3 className="text-xl font-bold line-clamp-2 text-foreground group-hover:text-primary transition-colors">
                     {ti.name}
                   </h3>
-                  {getStatusBadge(ti.status)}
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    {getStatusBadge(ti.status)}
+                    {ti.scoringMode !== "cross_imp" && <Badge variant="outline" title="Turniej rozegrany na starych zasadach. Wyniki pokazane bez przeliczania.">Zasady historyczne</Badge>}
+                  </div>
                 </div>
 
                 <div className="space-y-3 mb-6">
@@ -214,92 +211,34 @@ export default function Tournaments() {
               <Input
                 {...form.register("name")}
                 error={form.formState.errors.name?.message}
-                placeholder="np. Wiosenny Turniej Par"
+                placeholder="np. Czwartek u Kowalskich"
               />
             </div>
 
-            <div>
-              <label className="text-sm font-medium text-foreground mb-1.5 block">Format</label>
-              <Select
-                {...form.register("format")}
-                options={[
-                  { label: t("t.format.pairs"), value: "pairs" },
-                  { label: t("t.format.individual"), value: "individual" },
-                  { label: t("t.format.mixed"), value: "mixed" },
-                ]}
-                error={form.formState.errors.format?.message}
-              />
+            <div className="rounded-xl bg-primary/5 border border-primary/20 px-4 py-3 text-sm">
+              <div className="font-semibold text-foreground">Turniej indywidualny · Cross-IMP · ruch Whist</div>
+              <p className="text-xs text-muted-foreground mt-1">
+                8 graczy przy 2 stołach, partner zmienia się co rundę. Oba stoły grają te same rozdania, wynik liczony jako Cross-IMP bez honorów.
+              </p>
             </div>
-
-            {watchedFormat === "pairs" && (
-              <div>
-                <label className="text-sm font-medium text-foreground mb-1.5 block">System ruchu</label>
-                <Select
-                  {...form.register("movementType")}
-                  options={[
-                    { label: "Howella — wszyscy się ruszają, każda para gra z każdą", value: "howell" },
-                    { label: "Mitchella — NS stałe, EW rotuje", value: "mitchell" },
-                  ]}
-                  error={form.formState.errors.movementType?.message}
-                />
-                <p className="mt-1.5 text-xs text-muted-foreground">
-                  System Howella: dla N stołów potrzebujesz 2N–1 rund, aby każda para zmierzyła się z każdą inną.
-                </p>
-              </div>
-            )}
 
             <div className="grid grid-cols-3 gap-4">
               <div>
                 <label className="text-sm font-medium text-foreground mb-1.5 block">{t("t.tables")}</label>
-                <Input type="number" {...form.register("tableCount")} error={form.formState.errors.tableCount?.message} />
+                <Input type="number" min={2} max={2} {...form.register("tableCount")} error={form.formState.errors.tableCount?.message} data-testid="input-table-count" />
               </div>
               <div>
                 <label className="text-sm font-medium text-foreground mb-1.5 block">{t("t.rounds")}</label>
-                <Input type="number" {...form.register("roundCount")} error={form.formState.errors.roundCount?.message} />
+                <Input type="number" min={1} max={7} {...form.register("roundCount")} error={form.formState.errors.roundCount?.message} data-testid="input-round-count" />
               </div>
               <div>
-                <label className="text-sm font-medium text-foreground mb-1.5 block">Rozdania</label>
-                <Input type="number" {...form.register("dealsPerRound")} error={form.formState.errors.dealsPerRound?.message} />
+                <label className="text-sm font-medium text-foreground mb-1.5 block">Rozdania / rundę</label>
+                <Input type="number" min={1} max={8} {...form.register("dealsPerRound")} error={form.formState.errors.dealsPerRound?.message} data-testid="input-deals" />
               </div>
             </div>
-
-            <div>
-              <label className="text-sm font-medium text-foreground mb-1.5 block">Sposób liczenia punktów</label>
-              <Select
-                {...form.register("scoringMode")}
-                options={[
-                  { label: "IMP stołowy — NS kontra EW przy tym samym stole", value: "imp_table" },
-                  { label: "Robrowy — klasyczne punkty, gramy robra", value: "rubber" },
-                ]}
-                error={form.formState.errors.scoringMode?.message}
-              />
-            </div>
-
-            {watchedScoring !== "rubber" && (
-              <div>
-                <label className="text-sm font-medium text-foreground mb-1.5 block">Schemat podatności</label>
-                <Select
-                  {...form.register("vulnerabilityMode")}
-                  options={[
-                    { label: "Standardowy cykl WBF (#1: obie po)", value: "standard" },
-                    { label: "Bez podatności (wszystkie rozdania)", value: "all_none" },
-                    { label: "NS przed od pierwszego rozdania", value: "ns_first" },
-                    { label: "EW przed od pierwszego rozdania", value: "ew_first" },
-                    { label: "Obie przed od pierwszego rozdania", value: "both_first" },
-                  ]}
-                  error={form.formState.errors.vulnerabilityMode?.message}
-                />
-                <p className="mt-1.5 text-xs text-muted-foreground">
-                  Cykl 16 rozdań WBF, przesunięty tak, aby pierwsze rozdanie miało wybraną podatność.
-                </p>
-              </div>
-            )}
-
-            {watchedScoring === "rubber" && (
-              <p className="text-xs text-muted-foreground bg-secondary/40 rounded-lg px-3 py-2">
-                W grze robrowej podatność zależy od aktualnego stanu robra (kto wygrał grę). Aplikacja oblicza ją automatycznie dla każdego rozdania.
-              </p>
-            )}
+            <p className="text-xs text-muted-foreground">
+              Obecnie obsługiwane: dokładnie 2 stoły i 1–7 rund. Przy 7 rundach każdy gra z każdym jako partner dokładnie raz.
+            </p>
           </div>
 
           <div className="flex gap-3 justify-end pt-4">

@@ -16,3 +16,10 @@ Cztery pasy mają oznaczać zapis 0–0 i bezwarunkowo 0 IMP dla każdego z czte
 **Why:** Użytkownik ponownie i jednoznacznie potwierdził tę zasadę, pokazując zapis specyfikacji, mimo wyjaśnienia, że standardowy zerowy zapis nie gwarantuje 0 IMP. To świadomy wyjątek produktowy, nie pomyłka do automatycznej korekty.
 
 **How to apply:** Zachować rozróżnienie pełnego pasa, przerwania i niewpisanego wyniku. Nie zastępować wymuszonego 0 IMP dla pełnego pasa porównawczym wynikiem dodatnim lub ujemnym; opisywać odstępstwo od standardowych IMP jawnie.
+
+## Porównanie i średnia
+Stosować Average Cross-IMP: najpierw przeliczyć każdą różnicę punktów małych na IMP, potem uśrednić porównania. Nie przeliczać średniej punktów małych. Pełny pas wchodzi do mianownika średniej także bez drugiego wyniku i pozostaje zerowym punktem odniesienia dla innych stołów. Zwykły kontrakt bez porównania nie jest ocenionym zerem.
+
+**Why:** To przyjęte rozstrzygnięcie planu porównawczego i potwierdzonego wyjątku czterech pasów. Wymuszone zero przy spasowanym stole może naruszać zerową sumę IMP-ów; nie jest to błąd wymagający wyrównania.
+
+**How to apply:** Liczyć średnią gracza tylko z ocenionych rozdań, w tym pełnych pasów. Nie usuwać zerowego odniesienia z porównań innych stołów ani nie wymuszać sumy IMP równej zero kosztem reguły domowej.

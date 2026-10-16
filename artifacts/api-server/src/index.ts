@@ -1,6 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { pool } from "@workspace/db";
+import { migrateDuplicateTables } from "./lib/duplicate-migrations.js";
 
 const rawPort = process.env["PORT"];
 
@@ -19,6 +20,8 @@ if (Number.isNaN(port) || port <= 0) {
 async function runMigrations() {
   const client = await pool.connect();
   try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(824071)");
     await client.query(`ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS table_names jsonb NOT NULL DEFAULT '{}'::jsonb`);
     await client.query(`ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS current_round integer`);
     await client.query(`ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS vulnerability_mode varchar NOT NULL DEFAULT 'standard'`);
@@ -48,9 +51,12 @@ async function runMigrations() {
         is_bye_ew boolean NOT NULL DEFAULT false
       )
     `);
+    await migrateDuplicateTables(client);
+    await client.query("COMMIT");
     logger.info("Migrations applied");
   } catch (err) {
-    logger.warn({ err }, "Migration warning (non-fatal)");
+    await client.query("ROLLBACK");
+    throw err;
   } finally {
     client.release();
   }
@@ -60,4 +66,7 @@ runMigrations().then(() => {
   app.listen(port, () => {
     logger.info({ port }, "Server listening");
   });
+}).catch(err=>{
+  logger.error({err},"Database migration failed; refusing to serve an incomplete schema");
+  process.exit(1);
 });

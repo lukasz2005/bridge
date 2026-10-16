@@ -7,6 +7,967 @@
  */
 import * as zod from "zod";
 
+export const SelfJoinTournamentParams = zod.object({
+  code: zod.coerce.string(),
+});
+
+export const SelfJoinTournamentResponse = zod.object({
+  success: zod.boolean(),
+});
+
+export const UpdateTournamentStatusParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const UpdateTournamentStatusBody = zod.object({
+  action: zod.enum(["start", "finish"]),
+});
+
+export const UpdateTournamentStatusResponse = zod.object({
+  movementType: zod.string().optional(),
+  vulnerabilityMode: zod.string().optional(),
+  tableNames: zod.record(zod.string(), zod.string()).optional(),
+  currentRound: zod.number().nullish(),
+  id: zod.string(),
+  name: zod.string(),
+  format: zod.string(),
+  status: zod.string(),
+  tableCount: zod.number(),
+  roundCount: zod.number(),
+  dealsPerRound: zod.number(),
+  scoringMode: zod.string(),
+  joinCode: zod.string(),
+  organizerId: zod.string(),
+  createdAt: zod.string(),
+});
+
+export const UpdateTournamentRoundParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const UpdateTournamentRoundBody = zod.object({
+  currentRound: zod.number(),
+});
+
+export const UpdateTournamentRoundResponse = zod.object({
+  movementType: zod.string().optional(),
+  vulnerabilityMode: zod.string().optional(),
+  tableNames: zod.record(zod.string(), zod.string()).optional(),
+  currentRound: zod.number().nullish(),
+  id: zod.string(),
+  name: zod.string(),
+  format: zod.string(),
+  status: zod.string(),
+  tableCount: zod.number(),
+  roundCount: zod.number(),
+  dealsPerRound: zod.number(),
+  scoringMode: zod.string(),
+  joinCode: zod.string(),
+  organizerId: zod.string(),
+  createdAt: zod.string(),
+});
+
+export const UpdateTableNamesParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const UpdateTableNamesBody = zod.record(zod.string(), zod.string());
+
+export const UpdateTableNamesResponse = zod.object({
+  movementType: zod.string().optional(),
+  vulnerabilityMode: zod.string().optional(),
+  tableNames: zod.record(zod.string(), zod.string()).optional(),
+  currentRound: zod.number().nullish(),
+  id: zod.string(),
+  name: zod.string(),
+  format: zod.string(),
+  status: zod.string(),
+  tableCount: zod.number(),
+  roundCount: zod.number(),
+  dealsPerRound: zod.number(),
+  scoringMode: zod.string(),
+  joinCode: zod.string(),
+  organizerId: zod.string(),
+  createdAt: zod.string(),
+});
+
+export const GetTournamentRoundsParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const GetTournamentRoundsResponse = zod.object({
+  tournamentId: zod.string(),
+  format: zod.string().optional(),
+  currentRound: zod.number().nullish(),
+  vulnerabilityMode: zod.string(),
+  rounds: zod.array(
+    zod.object({
+      roundNumber: zod.number(),
+      tables: zod.array(
+        zod.object({
+          tableNumber: zod.number(),
+          tableName: zod.string(),
+          nsPair: zod.array(
+            zod.object({
+              id: zod.string().optional(),
+              fullName: zod.string(),
+              nickname: zod.string().nullish(),
+            }),
+          ),
+          ewPair: zod.array(
+            zod.object({
+              id: zod.string().optional(),
+              fullName: zod.string(),
+              nickname: zod.string().nullish(),
+            }),
+          ),
+          ewSourceTable: zod.number(),
+          isBye: zod.boolean(),
+          deals: zod.array(
+            zod.object({
+              dealNumber: zod.number(),
+              absoluteBoardNumber: zod.number(),
+              dealer: zod.enum(["N", "E", "S", "W"]),
+              vulnerability: zod.enum(["none", "ns", "ew", "both"]),
+              vulnerabilityLabel: zod.string(),
+            }),
+          ),
+        }),
+      ),
+    }),
+  ),
+});
+
+export const ReadLegacyResultsParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const ReadLegacyResultsResponse = zod.object({
+  tournamentId: zod.string(),
+  results: zod.array(
+    zod
+      .object({
+        roundNumber: zod.number(),
+        tableNumber: zod.number(),
+        absoluteBoardNumber: zod.number(),
+        level: zod.number(),
+        suit: zod.enum(["C", "D", "H", "S", "NT"]),
+        doubled: zod.enum(["none", "doubled", "redoubled"]),
+        declarer: zod.enum(["N", "S", "E", "W"]),
+        result: zod.number(),
+        reason: zod.string().optional(),
+      })
+      .and(
+        zod.object({
+          id: zod.string(),
+          tournamentId: zod.string(),
+          nsScore: zod.number(),
+          createdAt: zod.string(),
+          updatedAt: zod.string(),
+        }),
+      ),
+  ),
+  progress: zod.object({
+    entered: zod.number(),
+    total: zod.number(),
+  }),
+});
+
+export const WriteLegacyResultParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const WriteLegacyResultBody = zod.object({
+  roundNumber: zod.number(),
+  tableNumber: zod.number(),
+  absoluteBoardNumber: zod.number(),
+  level: zod.number(),
+  suit: zod.enum(["C", "D", "H", "S", "NT"]),
+  doubled: zod.enum(["none", "doubled", "redoubled"]),
+  declarer: zod.enum(["N", "S", "E", "W"]),
+  result: zod.number(),
+  reason: zod.string().optional(),
+});
+
+export const WriteLegacyResultResponse = zod
+  .object({
+    roundNumber: zod.number(),
+    tableNumber: zod.number(),
+    absoluteBoardNumber: zod.number(),
+    level: zod.number(),
+    suit: zod.enum(["C", "D", "H", "S", "NT"]),
+    doubled: zod.enum(["none", "doubled", "redoubled"]),
+    declarer: zod.enum(["N", "S", "E", "W"]),
+    result: zod.number(),
+    reason: zod.string().optional(),
+  })
+  .and(
+    zod.object({
+      id: zod.string(),
+      tournamentId: zod.string(),
+      nsScore: zod.number(),
+      createdAt: zod.string(),
+      updatedAt: zod.string(),
+    }),
+  );
+
+export const ReadLegacyHistoryParams = zod.object({
+  id: zod.coerce.string(),
+  resultId: zod.coerce.string(),
+});
+
+export const ReadLegacyHistoryResponse = zod.object({
+  resultId: zod.string(),
+  changes: zod.array(
+    zod.object({
+      id: zod.string(),
+      resultId: zod.string(),
+      tournamentId: zod.string(),
+      roundNumber: zod.number(),
+      tableNumber: zod.number(),
+      absoluteBoardNumber: zod.number(),
+      changedByUserId: zod.string(),
+      changedByLabel: zod.string().nullable(),
+      reason: zod.string(),
+      oldData: zod.object({
+        level: zod.number(),
+        suit: zod.enum(["C", "D", "H", "S", "NT"]),
+        doubled: zod.enum(["none", "doubled", "redoubled"]),
+        declarer: zod.enum(["N", "S", "E", "W"]),
+        result: zod.number(),
+        nsScore: zod.number(),
+      }),
+      newData: zod.object({
+        level: zod.number(),
+        suit: zod.enum(["C", "D", "H", "S", "NT"]),
+        doubled: zod.enum(["none", "doubled", "redoubled"]),
+        declarer: zod.enum(["N", "S", "E", "W"]),
+        result: zod.number(),
+        nsScore: zod.number(),
+      }),
+      createdAt: zod.string(),
+    }),
+  ),
+});
+
+export const ReadLegacyStandingsParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const ReadLegacyStandingsResponse = zod.object({
+  tournamentId: zod.string(),
+  format: zod.string(),
+  isFinished: zod.boolean(),
+  standings: zod.array(
+    zod.object({
+      rank: zod.number(),
+      pairId: zod.string(),
+      side: zod.enum(["NS", "EW", "individual"]),
+      homeTable: zod.number().optional(),
+      playerId: zod.string().optional(),
+      players: zod.array(
+        zod.object({
+          id: zod.string().optional(),
+          fullName: zod.string(),
+          nickname: zod.string().nullish(),
+        }),
+      ),
+      totalImps: zod.number(),
+      boardsPlayed: zod.number(),
+    }),
+  ),
+});
+
+export const GetDuplicateStateParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const getDuplicateStateResponseBoardsItemHandsNMin = 13;
+export const getDuplicateStateResponseBoardsItemHandsNMax = 13;
+
+export const getDuplicateStateResponseBoardsItemHandsSMin = 13;
+export const getDuplicateStateResponseBoardsItemHandsSMax = 13;
+
+export const getDuplicateStateResponseBoardsItemHandsEMin = 13;
+export const getDuplicateStateResponseBoardsItemHandsEMax = 13;
+
+export const getDuplicateStateResponseBoardsItemHandsWMin = 13;
+export const getDuplicateStateResponseBoardsItemHandsWMax = 13;
+
+export const GetDuplicateStateResponse = zod.object({
+  audit: zod
+    .array(
+      zod.object({
+        reason: zod.string(),
+        createdAt: zod.string(),
+        oldData: zod.record(zod.string(), zod.unknown()),
+        newData: zod.record(zod.string(), zod.unknown()),
+      }),
+    )
+    .optional(),
+  tournamentId: zod.string(),
+  status: zod.enum(["draft", "active", "finished"]),
+  currentRound: zod.number(),
+  roundCount: zod.number(),
+  dealsPerRound: zod.number(),
+  isOrganizer: zod.boolean(),
+  myPlayerIds: zod.array(zod.string()),
+  boards: zod.array(
+    zod.object({
+      id: zod.string(),
+      boardNumber: zod.number(),
+      roundNumber: zod.number(),
+      dealer: zod.enum(["N", "S", "E", "W"]),
+      vulnerability: zod.enum(["none", "ns", "ew", "both"]),
+      hands: zod
+        .object({
+          N: zod
+            .array(zod.string())
+            .min(getDuplicateStateResponseBoardsItemHandsNMin)
+            .max(getDuplicateStateResponseBoardsItemHandsNMax),
+          S: zod
+            .array(zod.string())
+            .min(getDuplicateStateResponseBoardsItemHandsSMin)
+            .max(getDuplicateStateResponseBoardsItemHandsSMax),
+          E: zod
+            .array(zod.string())
+            .min(getDuplicateStateResponseBoardsItemHandsEMin)
+            .max(getDuplicateStateResponseBoardsItemHandsEMax),
+          W: zod
+            .array(zod.string())
+            .min(getDuplicateStateResponseBoardsItemHandsWMin)
+            .max(getDuplicateStateResponseBoardsItemHandsWMax),
+        })
+        .optional(),
+    }),
+  ),
+  seats: zod.array(
+    zod.object({
+      roundNumber: zod.number(),
+      tableNumber: zod.number(),
+      N: zod.string(),
+      S: zod.string(),
+      E: zod.string(),
+      W: zod.string(),
+      ready: zod.boolean(),
+    }),
+  ),
+  results: zod.array(
+    zod.object({
+      id: zod.string(),
+      boardId: zod.string(),
+      boardNumber: zod.number(),
+      tableNumber: zod.number(),
+      roundNumber: zod.number(),
+      status: zod.enum(["played", "passed_out", "interrupted"]),
+      level: zod.number().nullish(),
+      suit: zod.string().nullish(),
+      doubled: zod.string().nullish(),
+      declarer: zod.string().nullish(),
+      tricks: zod.number().nullish(),
+      nsScore: zod.number().nullable(),
+      nsImps: zod.number().nullable(),
+      history: zod.array(
+        zod.object({
+          reason: zod.string(),
+          createdAt: zod.string(),
+          oldData: zod.record(zod.string(), zod.unknown()),
+          newData: zod.record(zod.string(), zod.unknown()),
+        }),
+      ),
+    }),
+  ),
+  standings: zod.array(
+    zod.object({
+      playerId: zod.string(),
+      name: zod.string(),
+      rank: zod.number(),
+      totalImps: zod.number(),
+      averageImps: zod.number().nullable(),
+      played: zod.number(),
+      evaluated: zod.number(),
+      declared: zod.number(),
+      made: zod.number(),
+      defended: zod.number(),
+      passed: zod.number(),
+      nsImps: zod.number(),
+      ewImps: zod.number(),
+      nsEvaluated: zod.number(),
+      ewEvaluated: zod.number(),
+    }),
+  ),
+  standingsVisible: zod.boolean(),
+  allReady: zod.boolean(),
+  provisional: zod.boolean(),
+});
+
+export const PrepareDuplicateBoardsParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const prepareDuplicateBoardsResponseBoardsItemHandsNMin = 13;
+export const prepareDuplicateBoardsResponseBoardsItemHandsNMax = 13;
+
+export const prepareDuplicateBoardsResponseBoardsItemHandsSMin = 13;
+export const prepareDuplicateBoardsResponseBoardsItemHandsSMax = 13;
+
+export const prepareDuplicateBoardsResponseBoardsItemHandsEMin = 13;
+export const prepareDuplicateBoardsResponseBoardsItemHandsEMax = 13;
+
+export const prepareDuplicateBoardsResponseBoardsItemHandsWMin = 13;
+export const prepareDuplicateBoardsResponseBoardsItemHandsWMax = 13;
+
+export const PrepareDuplicateBoardsResponse = zod.object({
+  audit: zod
+    .array(
+      zod.object({
+        reason: zod.string(),
+        createdAt: zod.string(),
+        oldData: zod.record(zod.string(), zod.unknown()),
+        newData: zod.record(zod.string(), zod.unknown()),
+      }),
+    )
+    .optional(),
+  tournamentId: zod.string(),
+  status: zod.enum(["draft", "active", "finished"]),
+  currentRound: zod.number(),
+  roundCount: zod.number(),
+  dealsPerRound: zod.number(),
+  isOrganizer: zod.boolean(),
+  myPlayerIds: zod.array(zod.string()),
+  boards: zod.array(
+    zod.object({
+      id: zod.string(),
+      boardNumber: zod.number(),
+      roundNumber: zod.number(),
+      dealer: zod.enum(["N", "S", "E", "W"]),
+      vulnerability: zod.enum(["none", "ns", "ew", "both"]),
+      hands: zod
+        .object({
+          N: zod
+            .array(zod.string())
+            .min(prepareDuplicateBoardsResponseBoardsItemHandsNMin)
+            .max(prepareDuplicateBoardsResponseBoardsItemHandsNMax),
+          S: zod
+            .array(zod.string())
+            .min(prepareDuplicateBoardsResponseBoardsItemHandsSMin)
+            .max(prepareDuplicateBoardsResponseBoardsItemHandsSMax),
+          E: zod
+            .array(zod.string())
+            .min(prepareDuplicateBoardsResponseBoardsItemHandsEMin)
+            .max(prepareDuplicateBoardsResponseBoardsItemHandsEMax),
+          W: zod
+            .array(zod.string())
+            .min(prepareDuplicateBoardsResponseBoardsItemHandsWMin)
+            .max(prepareDuplicateBoardsResponseBoardsItemHandsWMax),
+        })
+        .optional(),
+    }),
+  ),
+  seats: zod.array(
+    zod.object({
+      roundNumber: zod.number(),
+      tableNumber: zod.number(),
+      N: zod.string(),
+      S: zod.string(),
+      E: zod.string(),
+      W: zod.string(),
+      ready: zod.boolean(),
+    }),
+  ),
+  results: zod.array(
+    zod.object({
+      id: zod.string(),
+      boardId: zod.string(),
+      boardNumber: zod.number(),
+      tableNumber: zod.number(),
+      roundNumber: zod.number(),
+      status: zod.enum(["played", "passed_out", "interrupted"]),
+      level: zod.number().nullish(),
+      suit: zod.string().nullish(),
+      doubled: zod.string().nullish(),
+      declarer: zod.string().nullish(),
+      tricks: zod.number().nullish(),
+      nsScore: zod.number().nullable(),
+      nsImps: zod.number().nullable(),
+      history: zod.array(
+        zod.object({
+          reason: zod.string(),
+          createdAt: zod.string(),
+          oldData: zod.record(zod.string(), zod.unknown()),
+          newData: zod.record(zod.string(), zod.unknown()),
+        }),
+      ),
+    }),
+  ),
+  standings: zod.array(
+    zod.object({
+      playerId: zod.string(),
+      name: zod.string(),
+      rank: zod.number(),
+      totalImps: zod.number(),
+      averageImps: zod.number().nullable(),
+      played: zod.number(),
+      evaluated: zod.number(),
+      declared: zod.number(),
+      made: zod.number(),
+      defended: zod.number(),
+      passed: zod.number(),
+      nsImps: zod.number(),
+      ewImps: zod.number(),
+      nsEvaluated: zod.number(),
+      ewEvaluated: zod.number(),
+    }),
+  ),
+  standingsVisible: zod.boolean(),
+  allReady: zod.boolean(),
+  provisional: zod.boolean(),
+});
+
+export const UpdateDuplicateBoardParams = zod.object({
+  id: zod.coerce.string(),
+  boardId: zod.coerce.string(),
+});
+
+export const updateDuplicateBoardBodyHandsNMin = 13;
+export const updateDuplicateBoardBodyHandsNMax = 13;
+
+export const updateDuplicateBoardBodyHandsSMin = 13;
+export const updateDuplicateBoardBodyHandsSMax = 13;
+
+export const updateDuplicateBoardBodyHandsEMin = 13;
+export const updateDuplicateBoardBodyHandsEMax = 13;
+
+export const updateDuplicateBoardBodyHandsWMin = 13;
+export const updateDuplicateBoardBodyHandsWMax = 13;
+
+export const UpdateDuplicateBoardBody = zod.object({
+  dealer: zod.enum(["N", "S", "E", "W"]),
+  vulnerability: zod.enum(["none", "ns", "ew", "both"]),
+  hands: zod.object({
+    N: zod
+      .array(zod.string())
+      .min(updateDuplicateBoardBodyHandsNMin)
+      .max(updateDuplicateBoardBodyHandsNMax),
+    S: zod
+      .array(zod.string())
+      .min(updateDuplicateBoardBodyHandsSMin)
+      .max(updateDuplicateBoardBodyHandsSMax),
+    E: zod
+      .array(zod.string())
+      .min(updateDuplicateBoardBodyHandsEMin)
+      .max(updateDuplicateBoardBodyHandsEMax),
+    W: zod
+      .array(zod.string())
+      .min(updateDuplicateBoardBodyHandsWMin)
+      .max(updateDuplicateBoardBodyHandsWMax),
+  }),
+});
+
+export const updateDuplicateBoardResponseBoardsItemHandsNMin = 13;
+export const updateDuplicateBoardResponseBoardsItemHandsNMax = 13;
+
+export const updateDuplicateBoardResponseBoardsItemHandsSMin = 13;
+export const updateDuplicateBoardResponseBoardsItemHandsSMax = 13;
+
+export const updateDuplicateBoardResponseBoardsItemHandsEMin = 13;
+export const updateDuplicateBoardResponseBoardsItemHandsEMax = 13;
+
+export const updateDuplicateBoardResponseBoardsItemHandsWMin = 13;
+export const updateDuplicateBoardResponseBoardsItemHandsWMax = 13;
+
+export const UpdateDuplicateBoardResponse = zod.object({
+  audit: zod
+    .array(
+      zod.object({
+        reason: zod.string(),
+        createdAt: zod.string(),
+        oldData: zod.record(zod.string(), zod.unknown()),
+        newData: zod.record(zod.string(), zod.unknown()),
+      }),
+    )
+    .optional(),
+  tournamentId: zod.string(),
+  status: zod.enum(["draft", "active", "finished"]),
+  currentRound: zod.number(),
+  roundCount: zod.number(),
+  dealsPerRound: zod.number(),
+  isOrganizer: zod.boolean(),
+  myPlayerIds: zod.array(zod.string()),
+  boards: zod.array(
+    zod.object({
+      id: zod.string(),
+      boardNumber: zod.number(),
+      roundNumber: zod.number(),
+      dealer: zod.enum(["N", "S", "E", "W"]),
+      vulnerability: zod.enum(["none", "ns", "ew", "both"]),
+      hands: zod
+        .object({
+          N: zod
+            .array(zod.string())
+            .min(updateDuplicateBoardResponseBoardsItemHandsNMin)
+            .max(updateDuplicateBoardResponseBoardsItemHandsNMax),
+          S: zod
+            .array(zod.string())
+            .min(updateDuplicateBoardResponseBoardsItemHandsSMin)
+            .max(updateDuplicateBoardResponseBoardsItemHandsSMax),
+          E: zod
+            .array(zod.string())
+            .min(updateDuplicateBoardResponseBoardsItemHandsEMin)
+            .max(updateDuplicateBoardResponseBoardsItemHandsEMax),
+          W: zod
+            .array(zod.string())
+            .min(updateDuplicateBoardResponseBoardsItemHandsWMin)
+            .max(updateDuplicateBoardResponseBoardsItemHandsWMax),
+        })
+        .optional(),
+    }),
+  ),
+  seats: zod.array(
+    zod.object({
+      roundNumber: zod.number(),
+      tableNumber: zod.number(),
+      N: zod.string(),
+      S: zod.string(),
+      E: zod.string(),
+      W: zod.string(),
+      ready: zod.boolean(),
+    }),
+  ),
+  results: zod.array(
+    zod.object({
+      id: zod.string(),
+      boardId: zod.string(),
+      boardNumber: zod.number(),
+      tableNumber: zod.number(),
+      roundNumber: zod.number(),
+      status: zod.enum(["played", "passed_out", "interrupted"]),
+      level: zod.number().nullish(),
+      suit: zod.string().nullish(),
+      doubled: zod.string().nullish(),
+      declarer: zod.string().nullish(),
+      tricks: zod.number().nullish(),
+      nsScore: zod.number().nullable(),
+      nsImps: zod.number().nullable(),
+      history: zod.array(
+        zod.object({
+          reason: zod.string(),
+          createdAt: zod.string(),
+          oldData: zod.record(zod.string(), zod.unknown()),
+          newData: zod.record(zod.string(), zod.unknown()),
+        }),
+      ),
+    }),
+  ),
+  standings: zod.array(
+    zod.object({
+      playerId: zod.string(),
+      name: zod.string(),
+      rank: zod.number(),
+      totalImps: zod.number(),
+      averageImps: zod.number().nullable(),
+      played: zod.number(),
+      evaluated: zod.number(),
+      declared: zod.number(),
+      made: zod.number(),
+      defended: zod.number(),
+      passed: zod.number(),
+      nsImps: zod.number(),
+      ewImps: zod.number(),
+      nsEvaluated: zod.number(),
+      ewEvaluated: zod.number(),
+    }),
+  ),
+  standingsVisible: zod.boolean(),
+  allReady: zod.boolean(),
+  provisional: zod.boolean(),
+});
+
+export const SaveDuplicateResultParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const saveDuplicateResultBodyLevelMax = 7;
+
+export const saveDuplicateResultBodyTricksMin = 0;
+export const saveDuplicateResultBodyTricksMax = 13;
+
+export const saveDuplicateResultBodyReasonMin = 3;
+export const saveDuplicateResultBodyReasonMax = 280;
+
+export const SaveDuplicateResultBody = zod.object({
+  boardId: zod.string(),
+  tableNumber: zod.number().min(1),
+  status: zod.enum(["played", "passed_out", "interrupted"]),
+  level: zod.number().min(1).max(saveDuplicateResultBodyLevelMax).optional(),
+  suit: zod.enum(["C", "D", "H", "S", "NT"]).optional(),
+  doubled: zod.enum(["none", "doubled", "redoubled"]).optional(),
+  declarer: zod.enum(["N", "S", "E", "W"]).optional(),
+  tricks: zod
+    .number()
+    .min(saveDuplicateResultBodyTricksMin)
+    .max(saveDuplicateResultBodyTricksMax)
+    .optional(),
+  reason: zod
+    .string()
+    .min(saveDuplicateResultBodyReasonMin)
+    .max(saveDuplicateResultBodyReasonMax)
+    .optional(),
+});
+
+export const saveDuplicateResultResponseBoardsItemHandsNMin = 13;
+export const saveDuplicateResultResponseBoardsItemHandsNMax = 13;
+
+export const saveDuplicateResultResponseBoardsItemHandsSMin = 13;
+export const saveDuplicateResultResponseBoardsItemHandsSMax = 13;
+
+export const saveDuplicateResultResponseBoardsItemHandsEMin = 13;
+export const saveDuplicateResultResponseBoardsItemHandsEMax = 13;
+
+export const saveDuplicateResultResponseBoardsItemHandsWMin = 13;
+export const saveDuplicateResultResponseBoardsItemHandsWMax = 13;
+
+export const SaveDuplicateResultResponse = zod.object({
+  audit: zod
+    .array(
+      zod.object({
+        reason: zod.string(),
+        createdAt: zod.string(),
+        oldData: zod.record(zod.string(), zod.unknown()),
+        newData: zod.record(zod.string(), zod.unknown()),
+      }),
+    )
+    .optional(),
+  tournamentId: zod.string(),
+  status: zod.enum(["draft", "active", "finished"]),
+  currentRound: zod.number(),
+  roundCount: zod.number(),
+  dealsPerRound: zod.number(),
+  isOrganizer: zod.boolean(),
+  myPlayerIds: zod.array(zod.string()),
+  boards: zod.array(
+    zod.object({
+      id: zod.string(),
+      boardNumber: zod.number(),
+      roundNumber: zod.number(),
+      dealer: zod.enum(["N", "S", "E", "W"]),
+      vulnerability: zod.enum(["none", "ns", "ew", "both"]),
+      hands: zod
+        .object({
+          N: zod
+            .array(zod.string())
+            .min(saveDuplicateResultResponseBoardsItemHandsNMin)
+            .max(saveDuplicateResultResponseBoardsItemHandsNMax),
+          S: zod
+            .array(zod.string())
+            .min(saveDuplicateResultResponseBoardsItemHandsSMin)
+            .max(saveDuplicateResultResponseBoardsItemHandsSMax),
+          E: zod
+            .array(zod.string())
+            .min(saveDuplicateResultResponseBoardsItemHandsEMin)
+            .max(saveDuplicateResultResponseBoardsItemHandsEMax),
+          W: zod
+            .array(zod.string())
+            .min(saveDuplicateResultResponseBoardsItemHandsWMin)
+            .max(saveDuplicateResultResponseBoardsItemHandsWMax),
+        })
+        .optional(),
+    }),
+  ),
+  seats: zod.array(
+    zod.object({
+      roundNumber: zod.number(),
+      tableNumber: zod.number(),
+      N: zod.string(),
+      S: zod.string(),
+      E: zod.string(),
+      W: zod.string(),
+      ready: zod.boolean(),
+    }),
+  ),
+  results: zod.array(
+    zod.object({
+      id: zod.string(),
+      boardId: zod.string(),
+      boardNumber: zod.number(),
+      tableNumber: zod.number(),
+      roundNumber: zod.number(),
+      status: zod.enum(["played", "passed_out", "interrupted"]),
+      level: zod.number().nullish(),
+      suit: zod.string().nullish(),
+      doubled: zod.string().nullish(),
+      declarer: zod.string().nullish(),
+      tricks: zod.number().nullish(),
+      nsScore: zod.number().nullable(),
+      nsImps: zod.number().nullable(),
+      history: zod.array(
+        zod.object({
+          reason: zod.string(),
+          createdAt: zod.string(),
+          oldData: zod.record(zod.string(), zod.unknown()),
+          newData: zod.record(zod.string(), zod.unknown()),
+        }),
+      ),
+    }),
+  ),
+  standings: zod.array(
+    zod.object({
+      playerId: zod.string(),
+      name: zod.string(),
+      rank: zod.number(),
+      totalImps: zod.number(),
+      averageImps: zod.number().nullable(),
+      played: zod.number(),
+      evaluated: zod.number(),
+      declared: zod.number(),
+      made: zod.number(),
+      defended: zod.number(),
+      passed: zod.number(),
+      nsImps: zod.number(),
+      ewImps: zod.number(),
+      nsEvaluated: zod.number(),
+      ewEvaluated: zod.number(),
+    }),
+  ),
+  standingsVisible: zod.boolean(),
+  allReady: zod.boolean(),
+  provisional: zod.boolean(),
+});
+
+export const DeleteDuplicateResultParams = zod.object({
+  id: zod.coerce.string(),
+  resultId: zod.coerce.string(),
+});
+
+export const deleteDuplicateResultBodyReasonMin = 3;
+export const deleteDuplicateResultBodyReasonMax = 280;
+
+export const DeleteDuplicateResultBody = zod.object({
+  reason: zod
+    .string()
+    .min(deleteDuplicateResultBodyReasonMin)
+    .max(deleteDuplicateResultBodyReasonMax),
+});
+
+export const deleteDuplicateResultResponseBoardsItemHandsNMin = 13;
+export const deleteDuplicateResultResponseBoardsItemHandsNMax = 13;
+
+export const deleteDuplicateResultResponseBoardsItemHandsSMin = 13;
+export const deleteDuplicateResultResponseBoardsItemHandsSMax = 13;
+
+export const deleteDuplicateResultResponseBoardsItemHandsEMin = 13;
+export const deleteDuplicateResultResponseBoardsItemHandsEMax = 13;
+
+export const deleteDuplicateResultResponseBoardsItemHandsWMin = 13;
+export const deleteDuplicateResultResponseBoardsItemHandsWMax = 13;
+
+export const DeleteDuplicateResultResponse = zod.object({
+  audit: zod
+    .array(
+      zod.object({
+        reason: zod.string(),
+        createdAt: zod.string(),
+        oldData: zod.record(zod.string(), zod.unknown()),
+        newData: zod.record(zod.string(), zod.unknown()),
+      }),
+    )
+    .optional(),
+  tournamentId: zod.string(),
+  status: zod.enum(["draft", "active", "finished"]),
+  currentRound: zod.number(),
+  roundCount: zod.number(),
+  dealsPerRound: zod.number(),
+  isOrganizer: zod.boolean(),
+  myPlayerIds: zod.array(zod.string()),
+  boards: zod.array(
+    zod.object({
+      id: zod.string(),
+      boardNumber: zod.number(),
+      roundNumber: zod.number(),
+      dealer: zod.enum(["N", "S", "E", "W"]),
+      vulnerability: zod.enum(["none", "ns", "ew", "both"]),
+      hands: zod
+        .object({
+          N: zod
+            .array(zod.string())
+            .min(deleteDuplicateResultResponseBoardsItemHandsNMin)
+            .max(deleteDuplicateResultResponseBoardsItemHandsNMax),
+          S: zod
+            .array(zod.string())
+            .min(deleteDuplicateResultResponseBoardsItemHandsSMin)
+            .max(deleteDuplicateResultResponseBoardsItemHandsSMax),
+          E: zod
+            .array(zod.string())
+            .min(deleteDuplicateResultResponseBoardsItemHandsEMin)
+            .max(deleteDuplicateResultResponseBoardsItemHandsEMax),
+          W: zod
+            .array(zod.string())
+            .min(deleteDuplicateResultResponseBoardsItemHandsWMin)
+            .max(deleteDuplicateResultResponseBoardsItemHandsWMax),
+        })
+        .optional(),
+    }),
+  ),
+  seats: zod.array(
+    zod.object({
+      roundNumber: zod.number(),
+      tableNumber: zod.number(),
+      N: zod.string(),
+      S: zod.string(),
+      E: zod.string(),
+      W: zod.string(),
+      ready: zod.boolean(),
+    }),
+  ),
+  results: zod.array(
+    zod.object({
+      id: zod.string(),
+      boardId: zod.string(),
+      boardNumber: zod.number(),
+      tableNumber: zod.number(),
+      roundNumber: zod.number(),
+      status: zod.enum(["played", "passed_out", "interrupted"]),
+      level: zod.number().nullish(),
+      suit: zod.string().nullish(),
+      doubled: zod.string().nullish(),
+      declarer: zod.string().nullish(),
+      tricks: zod.number().nullish(),
+      nsScore: zod.number().nullable(),
+      nsImps: zod.number().nullable(),
+      history: zod.array(
+        zod.object({
+          reason: zod.string(),
+          createdAt: zod.string(),
+          oldData: zod.record(zod.string(), zod.unknown()),
+          newData: zod.record(zod.string(), zod.unknown()),
+        }),
+      ),
+    }),
+  ),
+  standings: zod.array(
+    zod.object({
+      playerId: zod.string(),
+      name: zod.string(),
+      rank: zod.number(),
+      totalImps: zod.number(),
+      averageImps: zod.number().nullable(),
+      played: zod.number(),
+      evaluated: zod.number(),
+      declared: zod.number(),
+      made: zod.number(),
+      defended: zod.number(),
+      passed: zod.number(),
+      nsImps: zod.number(),
+      ewImps: zod.number(),
+      nsEvaluated: zod.number(),
+      ewEvaluated: zod.number(),
+    }),
+  ),
+  standingsVisible: zod.boolean(),
+  allReady: zod.boolean(),
+  provisional: zod.boolean(),
+});
+
 /**
  * @summary Health check
  */
@@ -121,6 +1082,10 @@ export const DeletePlayerResponse = zod.object({
  * @summary Get all tournaments
  */
 export const GetTournamentsResponseItem = zod.object({
+  movementType: zod.string().optional(),
+  vulnerabilityMode: zod.string().optional(),
+  tableNames: zod.record(zod.string(), zod.string()).optional(),
+  currentRound: zod.number().nullish(),
   id: zod.string(),
   name: zod.string(),
   format: zod.string(),
@@ -139,12 +1104,59 @@ export const GetTournamentsResponse = zod.array(GetTournamentsResponseItem);
  * @summary Create a tournament
  */
 export const CreateTournamentBody = zod.object({
+  movementType: zod.enum(["individual_whist"]).optional(),
+  vulnerabilityMode: zod.enum(["random"]).optional(),
   name: zod.string(),
   format: zod.string(),
   tableCount: zod.number(),
   roundCount: zod.number(),
   dealsPerRound: zod.number(),
   scoringMode: zod.string(),
+});
+
+/**
+ * @summary Join tournament by code (public, no auth)
+ */
+export const JoinTournamentParams = zod.object({
+  code: zod.coerce.string(),
+});
+
+export const JoinTournamentResponse = zod.object({
+  movementType: zod.string().optional(),
+  vulnerabilityMode: zod.string().optional(),
+  tableNames: zod.record(zod.string(), zod.string()).optional(),
+  currentRound: zod.number().nullish(),
+  myPlayerId: zod.string().nullish(),
+  myTableNumber: zod.number().nullish(),
+  mySide: zod.string().nullish(),
+  id: zod.string(),
+  name: zod.string(),
+  format: zod.string(),
+  status: zod.string(),
+  tableCount: zod.number(),
+  roundCount: zod.number(),
+  dealsPerRound: zod.number(),
+  scoringMode: zod.string(),
+  joinCode: zod.string(),
+  players: zod.array(
+    zod.object({
+      id: zod.string(),
+      tournamentId: zod.string(),
+      playerId: zod.string(),
+      tableNumber: zod.number().nullish(),
+      side: zod.string().nullish(),
+      player: zod
+        .object({
+          id: zod.string(),
+          fullName: zod.string(),
+          nickname: zod.string().nullish(),
+          email: zod.string().nullish(),
+          phone: zod.string().nullish(),
+          createdAt: zod.string(),
+        })
+        .optional(),
+    }),
+  ),
 });
 
 /**
@@ -155,6 +1167,10 @@ export const GetTournamentParams = zod.object({
 });
 
 export const GetTournamentResponse = zod.object({
+  movementType: zod.string().optional(),
+  vulnerabilityMode: zod.string().optional(),
+  tableNames: zod.record(zod.string(), zod.string()).optional(),
+  currentRound: zod.number().nullish(),
   id: zod.string(),
   name: zod.string(),
   format: zod.string(),

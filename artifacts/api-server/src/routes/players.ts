@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { db, playersTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { db, playersTable, tournamentPlayersTable } from "@workspace/db";
+import { and, eq } from "drizzle-orm";
 import { requireAuth } from "../middlewares/authMiddleware.js";
 import { upsertPlayerSchema } from "@workspace/db";
 
@@ -31,7 +31,7 @@ router.post("/players", requireAuth, async (req, res) => {
 });
 
 router.put("/players/:id", requireAuth, async (req, res) => {
-  const { id } = req.params;
+  const id = String(req.params.id);
   const parsed = upsertPlayerSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.issues.map((i) => i.message).join(", ") });
@@ -41,7 +41,7 @@ router.put("/players/:id", requireAuth, async (req, res) => {
   const [player] = await db
     .update(playersTable)
     .set(parsed.data)
-    .where(eq(playersTable.id, id))
+    .where(and(eq(playersTable.id, id), eq(playersTable.createdBy, req.user!.id)))
     .returning();
 
   if (!player) {
@@ -53,8 +53,13 @@ router.put("/players/:id", requireAuth, async (req, res) => {
 });
 
 router.delete("/players/:id", requireAuth, async (req, res) => {
-  const { id } = req.params;
-  await db.delete(playersTable).where(eq(playersTable.id, id));
+  const id = String(req.params.id);
+  const [participation] = await db.select().from(tournamentPlayersTable).where(eq(tournamentPlayersTable.playerId,id)).limit(1);
+  if(participation) {
+    res.status(409).json({error:"Nie można usunąć profilu powiązanego z turniejem. Historia wyników wymaga zachowania gracza."});
+    return;
+  }
+  await db.delete(playersTable).where(and(eq(playersTable.id, id), eq(playersTable.createdBy, req.user!.id)));
   res.json({ success: true });
 });
 
