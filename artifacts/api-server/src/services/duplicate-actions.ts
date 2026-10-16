@@ -8,6 +8,7 @@ import { fail, getRoster, auditChange } from "./duplicate-state.js";
 import { SaveDuplicateResultBody, UpdateDuplicateBoardBody } from "@workspace/api-zod";
 
 type Tournament = typeof tournamentsTable.$inferSelect;
+const DEALER_CYCLE = ["N", "E", "S", "W"] as const;
 export function requireOrganizer(t:Tournament,userId:string) { if(t.organizerId!==userId) fail(403,"Tylko organizator może wykonać tę czynność"); }
 export function requireDraft(t:Tournament) { if(t.status!=="draft") fail(409,"Rozdania i skład są zablokowane po rozpoczęciu turnieju"); }
 function shuffle<T>(items: readonly T[]): T[] {
@@ -22,7 +23,7 @@ export async function prepareBoards(tx:Executor,t:Tournament,userId:string) {
   const rows=Array.from({length:t.roundCount*t.dealsPerRound},(_,i)=>{
     const deck=shuffle(DECK);
     const hands=Object.fromEntries(DIRECTIONS.map((d,j)=>[d,deck.slice(j*13,j*13+13)])) as Record<Direction,string[]>;
-    return {tournamentId:t.id,boardNumber:i+1,dealer:DIRECTIONS[i%4],vulnerability:(["none","ns","ew","both"] as const)[randomInt(4)],hands};
+    return {tournamentId:t.id,boardNumber:i+1,dealer:DEALER_CYCLE[i%4],vulnerability:(["none","ns","ew","both"] as const)[randomInt(4)],hands};
   });
   await tx.insert(duplicateBoardsTable).values(rows);
 }

@@ -94,6 +94,7 @@ test("Database integration: preparation, movement, full individual attribution, 
       await prepareBoards(tx,t,organizer);
       const before=await duplicateState(tx,t.id,organizer);
       assert.equal(before.boards.length,4);
+      assert.deepEqual(before.boards.map(board=>board.dealer),["N","E","S","W"]);
       for(const board of before.boards) assert.ok(validateHands(board.hands!));
       await prepareBoards(tx,t,organizer);
       assert.deepEqual((await duplicateState(tx,t.id,organizer)).boards,before.boards);
