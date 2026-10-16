@@ -1,0 +1,28 @@
+kind = "slides"
+previewPath = "/praca-dyplomowa/"
+title = "Praca dyplomowa — turnieje brydżowe"
+description = "Prezentacja założeń i aktualnego postępu pracy dyplomowej: platformy wspierającej organizację domowych turniejów brydżowych."
+version = "1.0.0"
+id = "artifacts/praca-dyplomowa-brydz"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/praca-dyplomowa/" ]
+localPort = 24011
+
+[services.development]
+run = "pnpm --filter @workspace/praca-dyplomowa-brydz run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/praca-dyplomowa-brydz", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/praca-dyplomowa-brydz/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24011"
+BASE_PATH = "/praca-dyplomowa/"

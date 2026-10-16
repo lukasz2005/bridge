@@ -1,0 +1,11 @@
+[
+  {
+    "id": "slide1",
+    "position": 1,
+    "kind": "sdm",
+    "filepath": "src/data/slides/slide1.sdm.yaml",
+    "title": "Domowy brydż",
+    "description": "Okładka prezentacji o platformie do organizacji domowych turniejów brydżowych.",
+    "speakerNotes": ""
+  }
+]
