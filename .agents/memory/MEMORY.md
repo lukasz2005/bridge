@@ -1,0 +1,1 @@
+- [Domowe turnieje](home-tournaments.md) — stoły nie grają wspólnych rozdań; punktacja nie może zakładać porównania tych samych kart.
