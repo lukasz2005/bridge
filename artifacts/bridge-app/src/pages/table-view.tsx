@@ -823,7 +823,7 @@ function RoundInfoPanel({
                         .sort((a, b) => a.absoluteBoardNumber - b.absoluteBoardNumber);
                       const belowLineScores = allTableResults.map((r) => (r as BoardResult & { nsBelowLine?: number }).nsBelowLine ?? 0);
                       const rubberState = computeRubberGameState(belowLineScores);
-                      const vulLabels: Record<string, string> = { none: "Obie po", ns: "NS przed", ew: "EW przed", both: "Obie przed" };
+                      const vulLabels: Record<string, string> = { none: "Obie przed", ns: "NS po", ew: "EW po", both: "Obie po" };
                       const gamesDots = (n: number) => "●".repeat(n) + "○".repeat(1 - n);
                       return (
                         <div className="flex flex-wrap gap-3 items-center bg-amber-500/10 border border-amber-500/20 rounded-xl px-4 py-3 mb-1">
@@ -842,7 +842,7 @@ function RoundInfoPanel({
                             <span className="text-orange-300 text-xs">{gamesDots(rubberState.ewGames)}</span>
                           </div>
                           <span className="ml-auto text-xs font-medium text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded border border-amber-500/20">
-                            {vulLabels[rubberState.vulnerability] ?? "Obie po"}
+                            {vulLabels[rubberState.vulnerability] ?? "Obie przed"}
                           </span>
                         </div>
                       );
