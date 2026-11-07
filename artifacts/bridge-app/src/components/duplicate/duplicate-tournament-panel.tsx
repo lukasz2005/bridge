@@ -126,7 +126,7 @@ export function DuplicateTournamentPanel({ tournamentId, players }: { tournament
             </div>
             <div className="flex flex-wrap gap-2 text-sm text-muted-foreground">
               <span className="bg-secondary/50 rounded-lg px-3 py-1.5 border border-white/5">Indywidualny · Cross-IMP · Whist</span>
-              <span className="bg-secondary/50 rounded-lg px-3 py-1.5 border border-white/5">2 stoły · {s.roundCount} rund · {s.dealsPerRound} rozd./rundę</span>
+              <span className="bg-secondary/50 rounded-lg px-3 py-1.5 border border-white/5">{tournament?.tableCount ?? 2} stoły · {s.roundCount} rund · {s.dealsPerRound} rozd./rundę</span>
               {tournament?.joinCode && <span className="bg-primary/10 border border-primary/20 rounded-lg px-3 py-1.5 font-mono text-primary">{tournament.joinCode}</span>}
             </div>
           </div>
@@ -199,7 +199,7 @@ export function DuplicateTournamentPanel({ tournamentId, players }: { tournament
           </div>
 
           {roundSeats.length === 0 ? (
-            <div className="glass-panel rounded-2xl p-8 text-center text-sm text-muted-foreground">Rozstawienie pojawi się, gdy w turnieju będzie 8 graczy.</div>
+            <div className="glass-panel rounded-2xl p-8 text-center text-sm text-muted-foreground">Rozstawienie pojawi się, gdy w turnieju będzie komplet graczy (4 na stół).</div>
           ) : (
             roundSeats.map((seat) => {
               const mine = isMine(seat);
@@ -306,9 +306,9 @@ export function DuplicateTournamentPanel({ tournamentId, players }: { tournament
 
 function RulesCard({ dealsPerRound, roundCount }: { dealsPerRound: number; roundCount: number }) {
   const items: Array<[string, string]> = [
-    ["Ruch", `8 graczy przy 2 stołach, schemat Whist. W ${roundCount} rundach partner zmienia się co rundę; w pełnych 7 rundach każdy gra z każdym jako partner dokładnie raz.`],
-    ["Rozdania", `Oba stoły grają w danej rundzie te same ${dealsPerRound} rozdania. Każda runda ma nowe karty, nikt nie gra tego samego rozdania dwa razy.`],
-    ["Postęp", "Stół jest gotowy, gdy każde jego rozdanie ma wynik: rozegrane, 4 pasy albo przerwane. Gdy oba stoły są gotowe, runda zmienia się sama. Ostatnią rundę organizator zamyka przyciskiem Zakończ."],
+    ["Ruch", `4 graczy na stół (2–8 stołów), indywidualny schemat Whist. W ${roundCount} rundach partner zmienia się co rundę; przy liczbie rund równej liczbie graczy minus 1 każdy gra z każdym jako partner dokładnie raz. Przeciwnicy są rozkładani możliwie równo, ale przy więcej niż 2 stołach nie zawsze idealnie.`],
+    ["Rozdania", `Wszystkie stoły grają w danej rundzie te same ${dealsPerRound} rozdania. Każda runda ma nowe karty, nikt nie gra tego samego rozdania dwa razy.`],
+    ["Postęp", "Stół jest gotowy, gdy każde jego rozdanie ma wynik: rozegrane, 4 pasy albo przerwane. Gdy wszystkie stoły są gotowe, runda zmienia się sama. Ostatnią rundę organizator zamyka przyciskiem Zakończ."],
     ["Punktacja", "Zapis duplikatowy bez honorów. Cross-IMP: wynik NS porównany z każdym innym stołem na tym rozdaniu (tabela WBF), uśredniony."],
     ["4 pasy", "Rozdanie spasowane zawsze daje 0 IMP przy tym stole i liczy się jako ocenione. Dla innych stołów to wynik 0 do porównania (domowy wyjątek)."],
     ["Przerwane", "Tylko organizator. Rozdanie nie wchodzi do porównań ani do średniej."],

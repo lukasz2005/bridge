@@ -27,7 +27,7 @@ const createTournamentSchema = z
   })
   .superRefine((v, ctx) => {
     const msg = validateConfiguration(v.tableCount, v.roundCount);
-    if (msg) ctx.addIssue({ code: z.ZodIssueCode.custom, message: msg, path: [v.tableCount !== 2 ? "tableCount" : "roundCount"] });
+    if (msg) ctx.addIssue({ code: z.ZodIssueCode.custom, message: msg, path: [v.tableCount < 2 || v.tableCount > 8 ? "tableCount" : "roundCount"] });
   });
 
 type CreateTournamentForm = z.infer<typeof createTournamentSchema>;
@@ -218,18 +218,18 @@ export default function Tournaments() {
             <div className="rounded-xl bg-primary/5 border border-primary/20 px-4 py-3 text-sm">
               <div className="font-semibold text-foreground">Turniej indywidualny · Cross-IMP · ruch Whist</div>
               <p className="text-xs text-muted-foreground mt-1">
-                8 graczy przy 2 stołach, partner zmienia się co rundę. Oba stoły grają te same rozdania, wynik liczony jako Cross-IMP bez honorów.
+                4 graczy na stół (2–8 stołów, czyli 8–32 graczy), partner zmienia się co rundę. Wszystkie stoły grają te same rozdania, wynik liczony jako Cross-IMP bez honorów.
               </p>
             </div>
 
             <div className="grid grid-cols-3 gap-4">
               <div>
                 <label className="text-sm font-medium text-foreground mb-1.5 block">{t("t.tables")}</label>
-                <Input type="number" min={2} max={2} {...form.register("tableCount")} error={form.formState.errors.tableCount?.message} data-testid="input-table-count" />
+                <Input type="number" min={2} max={8} {...form.register("tableCount")} error={form.formState.errors.tableCount?.message} data-testid="input-table-count" />
               </div>
               <div>
                 <label className="text-sm font-medium text-foreground mb-1.5 block">{t("t.rounds")}</label>
-                <Input type="number" min={1} max={7} {...form.register("roundCount")} error={form.formState.errors.roundCount?.message} data-testid="input-round-count" />
+                <Input type="number" min={1} max={31} {...form.register("roundCount")} error={form.formState.errors.roundCount?.message} data-testid="input-round-count" />
               </div>
               <div>
                 <label className="text-sm font-medium text-foreground mb-1.5 block">Rozdania / rundę</label>
@@ -237,7 +237,7 @@ export default function Tournaments() {
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              Obecnie obsługiwane: dokładnie 2 stoły i 1–7 rund. Przy 7 rundach każdy gra z każdym jako partner dokładnie raz.
+              Stoły: 2–8 (po 4 graczy). Rund może być od 1 do liczby graczy minus 1; w takiej liczbie rund każdy gra z każdym jako partner dokładnie raz.
             </p>
           </div>
 

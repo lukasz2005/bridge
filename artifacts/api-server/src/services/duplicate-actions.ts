@@ -1,7 +1,7 @@
 import { randomInt } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { tournamentsTable, duplicateBoardsTable, duplicateResultsTable, tournamentRoundsTable, roundTableAssignmentsTable, duplicateBoardInputSchema } from "@workspace/db";
-import { calculateBridgeScore, validateConfiguration, validateHands, DECK, DIRECTIONS, WHIST_8 } from "@workspace/bridge-core";
+import { calculateBridgeScore, validateConfiguration, validateHands, DECK, DIRECTIONS, buildMovement } from "@workspace/bridge-core";
 import type { Direction, Suit, Doubled } from "@workspace/bridge-core";
 import type { Executor } from "./duplicate-state.js";
 import { fail, getRoster, auditChange } from "./duplicate-state.js";
@@ -40,19 +40,16 @@ export async function startDuplicate(tx:Executor,t:Tournament,userId:string) {
   requireOrganizer(t,userId); requireDraft(t);
   const error=validateConfiguration(t.tableCount,t.roundCount); if(error) return fail(400,error);
   const roster=await getRoster(tx,t.id);
-  if(roster.length!==8 || new Set(roster.map(p=>p.playerId)).size!==8) return fail(400,"Do rozpoczęcia potrzeba dokładnie 8 różnych graczy");
+  const needed=t.tableCount*4;
+  if(roster.length!==needed || new Set(roster.map(p=>p.playerId)).size!==needed) return fail(400,`Do rozpoczęcia potrzeba dokładnie ${needed} różnych graczy`);
   const boards=await tx.select().from(duplicateBoardsTable).where(eq(duplicateBoardsTable.tournamentId,t.id));
   if(boards.length!==t.roundCount*t.dealsPerRound || boards.some(b=>!validateHands(b.hands))) return fail(400,"Przygotuj i sprawdź wszystkie wspólne rozdania przed startem");
   const ids=shuffle(roster.map(p=>p.playerId));
+  const movement=buildMovement(t.tableCount,t.roundCount);
   for(let r=0;r<t.roundCount;r++) {
     const [round]=await tx.insert(tournamentRoundsTable).values({tournamentId:t.id,roundNumber:r+1}).returning();
-    await tx.insert(roundTableAssignmentsTable).values(WHIST_8[r].map((original,i)=>{
-      // Exchange whole partnerships, not individual seats: preserves whist
-      // balance while allowing everyone to play in both scoring directions.
-      const seat = r%2 ? [original[2],original[3],original[0],original[1]] : [...original];
-      if(Math.floor(r/2)%2) { [seat[0],seat[1]]=[seat[1],seat[0]]; [seat[2],seat[3]]=[seat[3],seat[2]]; }
-      return {roundId:round.id,tableNumber:r%2 ? 2-i : i+1,nsPlayer1Id:ids[seat[0]],nsPlayer2Id:ids[seat[1]],ewPlayer1Id:ids[seat[2]],ewPlayer2Id:ids[seat[3]],ewSourceTable:0,isByeEw:false};
-    }));
+    await tx.insert(roundTableAssignmentsTable).values(movement[r].map(({tableNumber,seats:seat})=>
+      ({roundId:round.id,tableNumber,nsPlayer1Id:ids[seat[0]],nsPlayer2Id:ids[seat[1]],ewPlayer1Id:ids[seat[2]],ewPlayer2Id:ids[seat[3]],ewSourceTable:0,isByeEw:false})));
   }
   await tx.update(tournamentsTable).set({status:"active",currentRound:1}).where(eq(tournamentsTable.id,t.id));
 }

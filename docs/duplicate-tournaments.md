@@ -2,7 +2,7 @@
 
 ## Zasady
 
-Nowy turniej ma 8 graczy, 2 stoły i 1–7 rund. Ruch indywidualny **Whist** nie jest klasycznym Mitchellem: w pełnych siedmiu rundach każdy ma każdego za partnera dokładnie raz i za przeciwnika dwa razy. Schemat jest sprawdzany testami dla wszystkich miejsc. Kierunki par i numery stołów są zmieniane według planu; nie wszyscy muszą fizycznie zmieniać stół w każdej rundzie. Inne liczby stołów są jawnie odrzucane, a nie obsługiwane niezweryfikowanym algorytmem.
+Nowy turniej ma 2–8 stołów (8–32 graczy, po 4 na stół) i od 1 do (liczba graczy − 1) rund. Ruch indywidualny **Whist** nie jest klasycznym Mitchellem: w pełnych siedmiu rundach każdy ma każdego za partnera dokładnie raz i za przeciwnika dwa razy. Schemat jest sprawdzany testami dla wszystkich miejsc. Kierunki par i numery stołów są zmieniane według planu; nie wszyscy muszą fizycznie zmieniać stół w każdej rundzie. Inne liczby stołów są jawnie odrzucane, a nie obsługiwane niezweryfikowanym algorytmem.
 
 Wszyscy grają ten sam zestaw rozdań w danej rundzie. Następna runda ma nowe numery i układy, więc uczestnik nie rozgrywa ponownie znanego rozdania. Liczba rozdań na rundę jest konfigurowalna. Przy realnych kartach organizator musi przygotować identyczne kopie układów dla obu stołów; aplikacja nie przestawia fizycznych kart.
 

@@ -54,7 +54,7 @@ router.post("/join/:code/self",requireAuth,wrap(async(req,res,next)=>{
       await tx.update(playersTable).set({userId:req.user!.id}).where(eq(playersTable.id,invitation.playerId));
       return;
     }
-    if(roster.length>=8) return fail(409,"Turniej ma już komplet 8 graczy");
+    if(roster.length>=t.tableCount*4) return fail(409,`Turniej ma już komplet ${t.tableCount*4} graczy`);
     let [player]=await tx.select().from(playersTable).where(eq(playersTable.userId,req.user!.id));
     if(!player) [player]=await tx.insert(playersTable).values({fullName:req.user!.fullName || req.user!.username,createdBy:req.user!.id,userId:req.user!.id}).returning();
     await tx.insert(tournamentPlayersTable).values({tournamentId:t.id,playerId:player.id});
@@ -124,7 +124,7 @@ router.post("/tournaments/:id/players",wrap(async(req,res,next)=>{
     const t=await tournamentAccess(tx,idOf(req.params.id),req.user!.id,true);
     requireOrganizer(t,req.user!.id); requireDraft(t);
     const roster=await getRoster(tx,t.id);
-    if(roster.length>=8) return fail(409,"Turniej ma już 8 graczy");
+    if(roster.length>=t.tableCount*4) return fail(409,`Turniej ma już komplet ${t.tableCount*4} graczy`);
     if(roster.some(p=>p.playerId===playerId)) return fail(409,"Gracz jest już w turnieju");
     const [player]=await tx.select().from(playersTable).where(and(eq(playersTable.id,playerId),eq(playersTable.createdBy,req.user!.id)));
     if(!player) return fail(403,"Możesz dodawać tylko profile ze swojej listy graczy");

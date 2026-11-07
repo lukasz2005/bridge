@@ -3,7 +3,7 @@ import { test, after } from "node:test";
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { db, pool, tournamentsTable, playersTable, tournamentPlayersTable, duplicateBoardsTable, duplicateResultsTable, tournamentRoundsTable, roundTableAssignmentsTable, boardResultChangesTable } from "@workspace/db";
-import { calculateBridgeScore, differenceToImps, IMP_THRESHOLDS, crossImps, WHIST_8, validateHands, validateConfiguration, DECK } from "@workspace/bridge-core";
+import { calculateBridgeScore, differenceToImps, IMP_THRESHOLDS, crossImps, WHIST_8, buildMovement, validateHands, validateConfiguration, DECK } from "@workspace/bridge-core";
 import { GetDuplicateStateResponse } from "@workspace/api-zod";
 import { prepareBoards, startDuplicate, saveResult, deleteResult, editBoard } from "../services/duplicate-actions.js";
 import { duplicateState, tournamentAccess, TournamentError } from "../services/duplicate-state.js";
@@ -78,8 +78,32 @@ test("Verified individual Whist movement: unique partners, no double seating, ba
   assert.equal(opponents.size,28);
   assert.ok([...opponents.values()].every(n=>n===2));
   assert.equal(validateConfiguration(2,7),null);
-  assert.ok(validateConfiguration(3,7));
+  assert.equal(validateConfiguration(3,11),null);
+  assert.ok(validateConfiguration(3,12));
   assert.ok(validateConfiguration(2,8));
+  assert.ok(validateConfiguration(1,1));
+  assert.ok(validateConfiguration(9,1));
+});
+
+test("Movement for 3-8 tables: valid seating, unique partners, balanced opponents and directions",()=>{
+  for(const tables of [3,4,5,6,8]) {
+    const n=tables*4, rounds=n-1;
+    const movement=buildMovement(tables,rounds);
+    assert.equal(movement.length,rounds);
+    const partners=new Map<string,number>(), opponents=new Map<string,number>(), ns=new Array(n).fill(0);
+    const inc=(m:Map<string,number>,a:number,b:number)=>{ const k=[a,b].sort((x,y)=>x-y).join("-"); m.set(k,(m.get(k)??0)+1); };
+    for(const round of movement) {
+      assert.deepEqual([...round.flatMap(t=>t.seats)].sort((a,b)=>a-b),Array.from({length:n},(_,i)=>i));
+      assert.deepEqual(round.map(t=>t.tableNumber).sort((a:number,b:number)=>a-b),Array.from({length:tables},(_,i)=>i+1));
+      for(const {seats:[a,b,c,d]} of round) { inc(partners,a,b); inc(partners,c,d); ns[a]++; ns[b]++; for(const x of [a,b]) for(const y of [c,d]) inc(opponents,x,y); }
+    }
+    assert.equal(partners.size,n*(n-1)/2);
+    assert.ok([...partners.values()].every(v=>v===1));
+    const maxOpp=Math.max(...opponents.values());
+    assert.ok(maxOpp<=4,`${tables} tables: opponent repeats ${maxOpp}`);
+    assert.ok(Math.max(...ns)-Math.min(...ns)<=3,`${tables} tables: NS imbalance`);
+  }
+  assert.deepEqual(buildMovement(3,5),buildMovement(3,5));
 });
 
 test("Database integration: preparation, movement, full individual attribution, corrections/deletion, permissions and readiness",async()=>{
