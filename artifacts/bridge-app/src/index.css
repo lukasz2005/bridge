@@ -67,8 +67,7 @@
   
   body {
     @apply bg-background text-foreground font-sans antialiased selection:bg-primary/30 selection:text-primary-foreground;
-    /* Custom premium dark gradient background */
-    background-image: radial-gradient(circle at 50% 0%, hsl(222 47% 12%) 0%, hsl(222 47% 6%) 70%);
+    background-color: hsl(var(--background));
     background-attachment: fixed;
     min-height: 100vh;
   }
@@ -86,13 +85,5 @@
   
   .glass-input {
     @apply bg-secondary/50 backdrop-blur-sm border border-white/5 focus:border-primary/50 focus:bg-secondary/80 transition-all duration-300;
-  }
-  
-  .text-gradient {
-    @apply bg-clip-text text-transparent bg-gradient-to-br from-white to-white/60;
-  }
-  
-  .text-gradient-primary {
-    @apply bg-clip-text text-transparent bg-gradient-to-br from-primary to-cyan-400;
   }
 }

@@ -34,7 +34,7 @@ export function Sidebar() {
     <aside className="flex w-full shrink-0 flex-col border-b md:border-b-0 md:border-r border-white/5 bg-card/40 backdrop-blur-xl md:sticky md:top-0 md:h-screen md:w-72">
       <div className="flex h-16 md:h-20 items-center justify-between gap-2 px-4 md:px-8 border-b border-white/5">
         <div className="flex items-center gap-3">
-          <div className="flex h-8 w-8 md:h-10 md:w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-cyan-500 shadow-lg shadow-primary/20">
+          <div className="flex h-8 w-8 md:h-10 md:w-10 items-center justify-center rounded-xl bg-primary">
             <Swords className="h-5 w-5 text-white" />
           </div>
           <span className="font-display text-lg md:text-xl font-bold tracking-tight text-white">BrydżTurniej</span>
@@ -76,7 +76,7 @@ export function Sidebar() {
       <div className="hidden md:block border-t border-white/5 p-4 space-y-3">
         <LangSwitcher />
         <div className="flex items-center gap-3 rounded-xl bg-white/5 p-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-slate-700 to-slate-600 text-sm font-bold text-white border border-white/10">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-700 text-sm font-bold text-white border border-white/10">
             {user?.fullName.charAt(0).toUpperCase()}
           </div>
           <div className="flex flex-col overflow-hidden">

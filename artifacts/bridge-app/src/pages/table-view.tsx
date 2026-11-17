@@ -1335,7 +1335,7 @@ export default function TableViewPage() {
       <header className="border-b border-white/5 bg-background/80 backdrop-blur-sm">
         <div className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-primary to-cyan-400 flex items-center justify-center shadow-lg shadow-primary/20">
+            <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center">
               <span className="text-white text-base font-bold">♣</span>
             </div>
             <div>

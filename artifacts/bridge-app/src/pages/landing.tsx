@@ -79,7 +79,7 @@ export default function Landing() {
           alt="Abstract bridge background"
           className="w-full h-full object-cover opacity-80 mix-blend-screen"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/80 to-background" />
+        <div className="absolute inset-0 bg-background/80" />
       </div>
 
       <div className="relative z-10 w-full max-w-4xl px-6 text-center">
@@ -89,13 +89,13 @@ export default function Landing() {
           transition={{ duration: 0.8, ease: "easeOut" }}
           className="space-y-8"
         >
-          <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-3xl bg-gradient-to-br from-primary to-cyan-400 shadow-2xl shadow-primary/30">
+          <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-3xl bg-primary">
             <Swords className="h-12 w-12 text-white" />
           </div>
 
           <div className="space-y-4">
-            <h1 className="text-gradient font-display text-6xl sm:text-7xl font-extrabold tracking-tight">
-              Brydż<span className="text-gradient-primary">Turniej</span>
+            <h1 className="text-white font-display text-6xl sm:text-7xl font-extrabold tracking-tight">
+              Brydż<span className="text-primary">Turniej</span>
             </h1>
           </div>
 
