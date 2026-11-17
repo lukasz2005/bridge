@@ -1035,9 +1035,6 @@ function TournamentView({ code }: { code: string }) {
               <span className="bg-secondary/50 border border-white/5 rounded-lg px-3 py-1.5">
                 Punktacja: <span className="font-medium text-foreground">{scoringLabel(tournament.scoringMode)}</span>
               </span>
-              {tournament.scoringMode !== "cross_imp" && (
-                <span className="bg-yellow-500/10 border border-yellow-500/20 text-yellow-300 rounded-lg px-3 py-1.5">Zasady historyczne — bez przeliczania</span>
-              )}
               <span className="bg-secondary/50 border border-white/5 rounded-lg px-3 py-1.5">
                 {tournament.tableCount} stołów · {tournament.roundCount} rund · {tournament.dealsPerRound} rozdań
               </span>

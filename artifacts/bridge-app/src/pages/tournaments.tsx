@@ -169,7 +169,6 @@ export default function Tournaments() {
                   </h3>
                   <div className="flex flex-col items-end gap-1 shrink-0">
                     {getStatusBadge(ti.status)}
-                    {ti.scoringMode !== "cross_imp" && <Badge variant="outline" title="Turniej rozegrany na starych zasadach. Wyniki pokazane bez przeliczania.">Zasady historyczne</Badge>}
                   </div>
                 </div>
 

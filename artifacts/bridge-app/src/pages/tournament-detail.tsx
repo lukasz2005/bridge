@@ -611,9 +611,6 @@ export default function TournamentDetail() {
               <div className="bg-secondary/50 rounded-lg px-3 py-1.5 border border-white/5">
                 Punktacja: <span className="text-foreground font-medium">{tournament.scoringMode === "imp_table" ? "IMP stołowe" : tournament.scoringMode === "rubber" ? "Robrowy" : tournament.scoringMode}</span>
               </div>
-              <div className="bg-yellow-500/10 border border-yellow-500/20 text-yellow-300 rounded-lg px-3 py-1.5" title="Wyniki liczone według zasad obowiązujących w chwili rozgrywki. Brak automatycznego przeliczania.">
-                Zasady historyczne — bez przeliczania
-              </div>
               <div className="bg-secondary/50 rounded-lg px-3 py-1.5 border border-white/5">
                 Struktura: <span className="text-foreground font-medium">{tournament.tableCount} stołów · {tournament.roundCount} rund · {tournament.dealsPerRound} rozdań/rundę</span>
               </div>
