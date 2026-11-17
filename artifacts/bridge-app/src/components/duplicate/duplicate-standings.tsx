@@ -2,12 +2,19 @@ import { useMemo, useState } from "react";
 import type { DuplicateState } from "@workspace/api-client-react";
 import { EyeOff, FileJson, FileSpreadsheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { contractText, exportCsv, exportJson, fmtImps, fmtScore, resultSummary } from "./duplicate-utils";
+import { contractText, exportCsv, exportJson, exportPairCsv, exportPairJson, fmtImps, fmtScore, resultSummary } from "./duplicate-utils";
 
 type View = "total" | "ns" | "ew";
 type Sort = "rank" | "average" | "played";
 
-export function DuplicateStandings({ state, name, names, title }: { state: DuplicateState; name: (id: string) => string; names: Record<string, string>; title: string }) {
+export function DuplicateStandings({ state, name, names, title, format }: {
+  state: DuplicateState;
+  name: (id: string) => string;
+  names: Record<string, string>;
+  title: string;
+  format: string;
+}) {
+  const isPairs = format === "pairs";
   const [view, setView] = useState<View>("total");
   const [sort, setSort] = useState<Sort>("rank");
 
@@ -19,6 +26,49 @@ export function DuplicateStandings({ state, name, names, title }: { state: Dupli
     return r;
   }, [state.standings, sort]);
 
+  const pairRows = useMemo(() => {
+    const playerStats = new Map(state.standings.map((entry) => [entry.playerId, entry]));
+    const seen = new Set<string>();
+    const pairs: Array<{
+      key: string;
+      names: string;
+      totalImps: number;
+      averageImps: number | null;
+      played: number;
+      evaluated: number;
+    }> = [];
+    for (const seat of state.seats.filter((item) => item.roundNumber === 1)) {
+      for (const players of [[seat.N, seat.S], [seat.E, seat.W]] as const) {
+        const key = [...players].sort().join(":");
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const stats = players.map((playerId) => playerStats.get(playerId)).filter((entry) => entry !== undefined);
+        if (stats.length !== 2) continue;
+        const totalImps = stats.reduce((sum, entry) => sum + entry.totalImps, 0) / 2;
+        const evaluated = Math.min(...stats.map((entry) => entry.evaluated));
+        pairs.push({
+          key,
+          names: stats.map((entry) => entry.name).join(" — "),
+          totalImps,
+          averageImps: evaluated ? totalImps / evaluated : null,
+          played: Math.min(...stats.map((entry) => entry.played)),
+          evaluated,
+        });
+      }
+    }
+    const byRank = [...pairs].sort((a, b) => b.totalImps - a.totalImps);
+    const rankByKey = new Map<string, number>();
+    let rank = 0;
+    byRank.forEach((entry, index) => {
+      if (index === 0 || Math.abs(entry.totalImps - byRank[index - 1].totalImps) >= 1e-9) rank = index + 1;
+      rankByKey.set(entry.key, rank);
+    });
+    pairs.sort((a, b) => sort === "average"
+      ? (b.averageImps ?? -999) - (a.averageImps ?? -999)
+      : sort === "played" ? b.played - a.played : b.totalImps - a.totalImps);
+    return pairs.map((entry) => ({ ...entry, rank: rankByKey.get(entry.key) ?? 0 }));
+  }, [state.seats, state.standings, sort]);
+
   const boards = useMemo(() => [...state.boards].sort((a, b) => a.boardNumber - b.boardNumber), [state.boards]);
 
   const tab = (on: boolean) => `px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${on ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground"}`;
@@ -28,15 +78,15 @@ export function DuplicateStandings({ state, name, names, title }: { state: Dupli
       <section>
         <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
           <div>
-            <h3 className="text-xl font-display font-bold">Klasyfikacja indywidualna</h3>
+            <h3 className="text-xl font-display font-bold">{isPairs ? "Klasyfikacja par" : "Klasyfikacja indywidualna"}</h3>
             <p className="text-xs text-muted-foreground mt-1">
-              Każdy gracz zmienia partnera i kierunek. Kolumny NS/EW pokazują, skąd wziął się wynik.
+              {isPairs ? "Partnerzy pozostają razem przez cały turniej; wynik pary jest liczony raz, nie podwójnie." : "Każdy gracz zmienia partnera i kierunek. Kolumny NS/EW pokazują, skąd wziął się wynik."}
               {state.provisional && <span className="ml-1 text-yellow-300">Wyniki wstępne — mogą się zmienić.</span>}
             </p>
           </div>
           <div className="flex gap-2">
-            <Button size="sm" variant="outline" onClick={() => exportCsv(state, name)} data-testid="button-export-csv"><FileSpreadsheet className="h-4 w-4 mr-1.5" />CSV</Button>
-            <Button size="sm" variant="outline" onClick={() => exportJson(state, names, title)} data-testid="button-export-json"><FileJson className="h-4 w-4 mr-1.5" />JSON</Button>
+            <Button size="sm" variant="outline" onClick={() => isPairs ? exportPairCsv(state, name, pairRows) : exportCsv(state, name)} data-testid="button-export-csv"><FileSpreadsheet className="h-4 w-4 mr-1.5" />CSV</Button>
+            <Button size="sm" variant="outline" onClick={() => isPairs ? exportPairJson(state, title, pairRows) : exportJson(state, names, title)} data-testid="button-export-json"><FileJson className="h-4 w-4 mr-1.5" />JSON</Button>
           </div>
         </div>
 
@@ -46,16 +96,18 @@ export function DuplicateStandings({ state, name, names, title }: { state: Dupli
             <p className="font-semibold">Klasyfikacja ujawni się po zakończeniu turnieju</p>
             <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">Wyniki innych stołów mogłyby zdradzić rozdania, które jeszcze przed Tobą. Organizator widzi je na bieżąco.</p>
           </div>
-        ) : rows.length === 0 ? (
+        ) : (isPairs ? pairRows.length === 0 : rows.length === 0) ? (
           <div className="glass-panel rounded-2xl p-8 text-center text-muted-foreground text-sm">Brak wyników do sklasyfikowania.</div>
         ) : (
           <>
             <div className="flex flex-wrap gap-3 mb-3">
-              <div className="flex gap-1 p-1 bg-secondary/30 rounded-xl border border-white/5">
-                <button className={tab(view === "total")} onClick={() => setView("total")}>Łącznie</button>
-                <button className={tab(view === "ns")} onClick={() => setView("ns")}>Jako NS</button>
-                <button className={tab(view === "ew")} onClick={() => setView("ew")}>Jako EW</button>
-              </div>
+              {!isPairs && (
+                <div className="flex gap-1 p-1 bg-secondary/30 rounded-xl border border-white/5">
+                  <button className={tab(view === "total")} onClick={() => setView("total")}>Łącznie</button>
+                  <button className={tab(view === "ns")} onClick={() => setView("ns")}>Jako NS</button>
+                  <button className={tab(view === "ew")} onClick={() => setView("ew")}>Jako EW</button>
+                </div>
+              )}
               <div className="flex gap-1 p-1 bg-secondary/30 rounded-xl border border-white/5">
                 <button className={tab(sort === "rank")} onClick={() => setSort("rank")}>Miejsce</button>
                 <button className={tab(sort === "average")} onClick={() => setSort("average")}>Średnia</button>
@@ -67,16 +119,25 @@ export function DuplicateStandings({ state, name, names, title }: { state: Dupli
                 <thead className="text-[11px] uppercase tracking-wider text-muted-foreground bg-secondary/40">
                   <tr>
                     <th className="px-3 py-2 text-left">#</th>
-                    <th className="px-3 py-2 text-left">Gracz</th>
-                    <th className="px-3 py-2 text-right">{view === "total" ? "Suma IMP" : view === "ns" ? "IMP NS" : "IMP EW"}</th>
+                    <th className="px-3 py-2 text-left">{isPairs ? "Para" : "Gracz"}</th>
+                    <th className="px-3 py-2 text-right">{isPairs || view === "total" ? "Suma IMP" : view === "ns" ? "IMP NS" : "IMP EW"}</th>
                     <th className="px-3 py-2 text-right">Średnia</th>
                     <th className="px-3 py-2 text-right">Zagrane</th>
                     <th className="px-3 py-2 text-right">Ocenione</th>
-                    <th className="px-3 py-2 text-right hidden sm:table-cell">NS / EW</th>
+                    {!isPairs && <th className="px-3 py-2 text-right hidden sm:table-cell">NS / EW</th>}
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((s) => {
+                  {isPairs ? pairRows.map((s) => (
+                    <tr key={s.key} className="border-t border-white/5" data-testid={`row-pair-standing-${s.key}`}>
+                      <td className="px-3 py-2 font-mono text-muted-foreground">{s.rank}</td>
+                      <td className="px-3 py-2 font-medium">{s.names}</td>
+                      <td className={`px-3 py-2 text-right font-mono font-bold ${s.totalImps > 0 ? "text-green-400" : s.totalImps < 0 ? "text-orange-400" : ""}`}>{fmtImps(s.totalImps)}</td>
+                      <td className="px-3 py-2 text-right font-mono">{fmtImps(s.averageImps)}</td>
+                      <td className="px-3 py-2 text-right font-mono">{s.played}</td>
+                      <td className="px-3 py-2 text-right font-mono">{s.evaluated}</td>
+                    </tr>
+                  )) : rows.map((s) => {
                     const val = view === "total" ? s.totalImps : view === "ns" ? s.nsImps : s.ewImps;
                     const ev = view === "total" ? s.evaluated : view === "ns" ? s.nsEvaluated : s.ewEvaluated;
                     const mine = state.myPlayerIds.includes(s.playerId);
@@ -99,7 +160,7 @@ export function DuplicateStandings({ state, name, names, title }: { state: Dupli
         )}
       </section>
 
-      {state.standingsVisible && rows.length > 0 && (
+      {state.standingsVisible && !isPairs && rows.length > 0 && (
         <section>
           <h3 className="text-xl font-display font-bold mb-1">Statystyki graczy</h3>
           <p className="text-xs text-muted-foreground mb-4">Proste liczniki z zapisanych wyników — bez interpretacji.</p>

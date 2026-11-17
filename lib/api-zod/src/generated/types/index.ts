@@ -15,6 +15,7 @@ export * from "./boardResultChangePayloadDeclarer";
 export * from "./boardResultChangePayloadDoubled";
 export * from "./boardResultChangePayloadSuit";
 export * from "./createTournamentRequest";
+export * from "./createTournamentRequestFormat";
 export * from "./createTournamentRequestMovementType";
 export * from "./createTournamentRequestVulnerabilityMode";
 export * from "./dealInfo";

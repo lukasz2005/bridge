@@ -72,6 +72,13 @@ export function DuplicateTournamentPanel({ tournamentId, players }: { tournament
   const readyCount = s.seats.filter((x) => x.roundNumber === s.currentRound && x.ready).length;
   const tablesThisRound = s.seats.filter((x) => x.roundNumber === s.currentRound).length;
   const boardsComplete = s.boards.length > 0 && s.boards.every((b) => !!b.hands);
+  const rosterComplete = !!tournament
+    && tournament.players.length === tournament.tableCount * 4
+    && (tournament.format !== "pairs" || Array.from({ length: tournament.tableCount * 2 }, (_, i) => ({
+      tableNumber: Math.floor(i / 2) + 1,
+      side: i % 2 === 0 ? "NS" : "EW",
+    })).every((pair) => tournament.players.filter((p) => p.tableNumber === pair.tableNumber && p.side === pair.side).length === 2));
+  const boardsReady = s.boards.length === s.roundCount * s.dealsPerRound && boardsComplete;
 
   const handlePrepare = () =>
     prepare.mutate(
@@ -125,7 +132,9 @@ export function DuplicateTournamentPanel({ tournamentId, players }: { tournament
               {s.provisional && !isDraft && <Badge variant="warning">Wyniki wstępne</Badge>}
             </div>
             <div className="flex flex-wrap gap-2 text-sm text-muted-foreground">
-              <span className="bg-secondary/50 rounded-lg px-3 py-1.5 border border-white/5">Indywidualny · Cross-IMP · Whist</span>
+              <span className="bg-secondary/50 rounded-lg px-3 py-1.5 border border-white/5">
+                {tournament?.format === "pairs" ? "Pary · Cross-IMP · Mitchell" : "Indywidualny · Cross-IMP · Whist"}
+              </span>
               <span className="bg-secondary/50 rounded-lg px-3 py-1.5 border border-white/5">{tournament?.tableCount ?? 2} stoły · {s.roundCount} rund · {s.dealsPerRound} rozd./rundę</span>
               {tournament?.joinCode && <span className="bg-primary/10 border border-primary/20 rounded-lg px-3 py-1.5 font-mono text-primary">{tournament.joinCode}</span>}
             </div>
@@ -149,7 +158,7 @@ export function DuplicateTournamentPanel({ tournamentId, players }: { tournament
                 <Button size="sm" variant="outline" onClick={handlePrepare} isLoading={prepare.isPending} data-testid="button-prepare-boards"><Layers className="h-4 w-4 mr-2" />Przygotuj rozdania</Button>
               )}
               {s.isOrganizer && isDraft && (
-                <Button size="sm" onClick={() => handleStatus("start")} isLoading={status.isPending} disabled={s.boards.length === 0} data-testid="button-start"><Play className="h-4 w-4 mr-2" />Rozpocznij</Button>
+                <Button size="sm" onClick={() => handleStatus("start")} isLoading={status.isPending} disabled={!rosterComplete || !boardsReady} data-testid="button-start"><Play className="h-4 w-4 mr-2" />Rozpocznij</Button>
               )}
               {s.isOrganizer && isActive && (
                 <Button size="sm" variant="danger" onClick={() => handleStatus("finish")} isLoading={status.isPending} data-testid="button-finish">
@@ -180,7 +189,9 @@ export function DuplicateTournamentPanel({ tournamentId, players }: { tournament
 
       {tab === "play" && (
         <div className="space-y-5">
-          {s.isOrganizer && isDraft && tournament && <RosterPanel tournamentId={tournamentId} players={tournament.players} />}
+          {s.isOrganizer && isDraft && tournament && (
+            <RosterPanel tournamentId={tournamentId} players={tournament.players} format={tournament.format} tableCount={tournament.tableCount} />
+          )}
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs uppercase tracking-wider text-muted-foreground mr-1">Runda</span>
             {Array.from({ length: s.roundCount }, (_, i) => i + 1).map((r) => (
@@ -293,7 +304,9 @@ export function DuplicateTournamentPanel({ tournamentId, players }: { tournament
         </div>
       )}
 
-      {tab === "standings" && <DuplicateStandings state={s} name={name} names={names} title={tournament?.name ?? ""} />}
+      {tab === "standings" && (
+        <DuplicateStandings state={s} name={name} names={names} title={tournament?.name ?? ""} format={tournament?.format ?? "individual"} />
+      )}
 
       {tab === "history" && <GlobalHistory state={s} />}
 

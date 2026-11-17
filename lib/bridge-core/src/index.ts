@@ -84,7 +84,29 @@ export function validateConfiguration(tables: number, rounds: number): string | 
   return null;
 }
 
+export function validatePairConfiguration(tables: number, rounds: number): string | null {
+  const tableError = validateConfiguration(tables, 1);
+  if (tableError) return tableError;
+  if (!Number.isInteger(rounds) || rounds < 1 || rounds > tables) {
+    return `Dla ${tables} stołów w ruchu Mitchella wybierz od 1 do ${tables} rund.`;
+  }
+  return null;
+}
+
 export interface MovementTable { tableNumber: number; /** indices into the shuffled roster: N,S,E,W */ seats: [number, number, number, number]; }
+export interface MitchellTableMovement { tableNumber: number; ewSourceTable: number; }
+
+/** Fixed NS pairs stay at home tables while EW pairs move one table each round. */
+export function buildMitchellMovement(tables: number, rounds: number): MitchellTableMovement[][] {
+  const error = validatePairConfiguration(tables, rounds);
+  if (error) throw new Error(error);
+  return Array.from({ length: rounds }, (_, roundIndex) =>
+    Array.from({ length: tables }, (_, tableIndex) => ({
+      tableNumber: tableIndex + 1,
+      ewSourceTable: ((tableIndex - roundIndex + tables) % tables) + 1,
+    })),
+  );
+}
 
 function mulberry32(seed: number) {
   let a = seed >>> 0;

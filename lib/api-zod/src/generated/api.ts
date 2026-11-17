@@ -1104,10 +1104,10 @@ export const GetTournamentsResponse = zod.array(GetTournamentsResponseItem);
  * @summary Create a tournament
  */
 export const CreateTournamentBody = zod.object({
-  movementType: zod.enum(["individual_whist"]).optional(),
+  movementType: zod.enum(["mitchell", "individual_whist"]).optional(),
   vulnerabilityMode: zod.enum(["random"]).optional(),
   name: zod.string(),
-  format: zod.string(),
+  format: zod.enum(["pairs", "individual"]),
   tableCount: zod.number(),
   roundCount: zod.number(),
   dealsPerRound: zod.number(),

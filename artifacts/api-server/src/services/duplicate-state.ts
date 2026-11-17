@@ -9,7 +9,8 @@ export class TournamentError extends Error {
 export const fail = (status: number, message: string): never => { throw new TournamentError(status,message); };
 
 export async function getRoster(tx: Executor, id: string) {
-  return tx.select({ playerId: playersTable.id, name: playersTable.fullName, userId: playersTable.userId, email:playersTable.email })
+  return tx.select({ playerId: playersTable.id, name: playersTable.fullName, userId: playersTable.userId, email:playersTable.email,
+    tableNumber:tournamentPlayersTable.tableNumber, side:tournamentPlayersTable.side })
     .from(tournamentPlayersTable).innerJoin(playersTable, eq(playersTable.id,tournamentPlayersTable.playerId))
     .where(eq(tournamentPlayersTable.tournamentId,id));
 }

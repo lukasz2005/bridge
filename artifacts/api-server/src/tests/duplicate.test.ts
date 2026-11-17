@@ -3,7 +3,7 @@ import { test, after } from "node:test";
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { db, pool, tournamentsTable, playersTable, tournamentPlayersTable, duplicateBoardsTable, duplicateResultsTable, tournamentRoundsTable, roundTableAssignmentsTable, boardResultChangesTable } from "@workspace/db";
-import { calculateBridgeScore, differenceToImps, IMP_THRESHOLDS, crossImps, WHIST_8, buildMovement, validateHands, validateConfiguration, DECK } from "@workspace/bridge-core";
+import { calculateBridgeScore, differenceToImps, IMP_THRESHOLDS, crossImps, WHIST_8, buildMovement, buildMitchellMovement, validateHands, validateConfiguration, validatePairConfiguration, DECK } from "@workspace/bridge-core";
 import { GetDuplicateStateResponse } from "@workspace/api-zod";
 import { prepareBoards, startDuplicate, saveResult, deleteResult, editBoard } from "../services/duplicate-actions.js";
 import { duplicateState, tournamentAccess, TournamentError } from "../services/duplicate-state.js";
@@ -106,6 +106,25 @@ test("Movement for 3-8 tables: valid seating, unique partners, balanced opponent
   assert.deepEqual(buildMovement(3,5),buildMovement(3,5));
 });
 
+test("Mitchell pair movement keeps NS pairs fixed and rotates every EW pair once",()=>{
+  for(const tables of [2,3,4,5,6,7,8]) {
+    const movement=buildMitchellMovement(tables,tables);
+    assert.equal(movement.length,tables);
+    for(const round of movement) {
+      assert.deepEqual(round.map(t=>t.tableNumber),Array.from({length:tables},(_,i)=>i+1));
+      assert.deepEqual(round.map(t=>t.ewSourceTable).sort((a,b)=>a-b),Array.from({length:tables},(_,i)=>i+1));
+    }
+    for(const table of movement[0]) {
+      const visits=movement.map(round=>round.find(t=>t.tableNumber===table.tableNumber)!.ewSourceTable);
+      assert.equal(new Set(visits).size,tables);
+    }
+  }
+  assert.equal(validatePairConfiguration(2,2),null);
+  assert.equal(validatePairConfiguration(3,3),null);
+  assert.ok(validatePairConfiguration(2,3));
+  assert.ok(validatePairConfiguration(1,1));
+});
+
 test("Database integration: preparation, movement, full individual attribution, corrections/deletion, permissions and readiness",async()=>{
   const rollback=new Error("TEST_ROLLBACK");
   try {
@@ -190,6 +209,32 @@ test("Database integration: preparation, movement, full individual attribution, 
     });
   } catch(error) { if(error!==rollback) throw error; }
 });
+test("Pair Cross-IMP start preserves chosen pairs and rotates EW pairs by Mitchell",async()=>{
+  const rollback=new Error("TEST_ROLLBACK");
+  try {
+    await db.transaction(async tx=>{
+      const organizer=randomUUID();
+      const [t]=await tx.insert(tournamentsTable).values({name:"Test fixed pairs",organizerId:organizer,joinCode:randomUUID(),format:"pairs",movementType:"mitchell",scoringMode:"cross_imp",vulnerabilityMode:"random",tableCount:2,roundCount:2,dealsPerRound:1}).returning();
+      const players=await tx.insert(playersTable).values(Array.from({length:8},(_,i)=>({fullName:`Pair ${i}`,userId:randomUUID(),createdBy:organizer}))).returning();
+      await tx.insert(tournamentPlayersTable).values(players.map((p,i)=>({
+        tournamentId:t.id,playerId:p.id,tableNumber:Math.floor(i/4)+1,side:(i%4<2?"NS":"EW") as "NS"|"EW",
+      })));
+      await prepareBoards(tx,t,organizer);
+      await startDuplicate(tx,t,organizer);
+      const state=await duplicateState(tx,t.id,organizer);
+      const get=(round:number,table:number)=>state.seats.find(s=>s.roundNumber===round && s.tableNumber===table)!;
+      assert.deepEqual([get(1,1).N,get(1,1).S],[players[0].id,players[1].id]);
+      assert.deepEqual([get(1,1).E,get(1,1).W],[players[2].id,players[3].id]);
+      assert.deepEqual([get(2,1).N,get(2,1).S],[players[0].id,players[1].id]);
+      assert.deepEqual([get(2,1).E,get(2,1).W],[players[6].id,players[7].id]);
+      assert.deepEqual([get(2,2).E,get(2,2).W],[players[2].id,players[3].id]);
+      throw rollback;
+    });
+  } catch(e) {
+    assert.equal(e,rollback);
+  }
+});
+
 test("Concurrent writers: exactly one round transition; duplicate submissions cannot silently overwrite",async()=>{
   const tournamentId=randomUUID(),organizer=randomUUID();
   try {

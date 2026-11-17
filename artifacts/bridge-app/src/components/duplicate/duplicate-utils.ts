@@ -201,3 +201,55 @@ export function exportCsv(state: DuplicateState, name: (id: string) => string) {
   const body = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
   download(`turniej-${state.tournamentId}.csv`, "\uFEFF" + body, "text/csv;charset=utf-8");
 }
+
+export interface PairStandingExportRow {
+  rank: number;
+  names: string;
+  totalImps: number;
+  averageImps: number | null;
+  played: number;
+  evaluated: number;
+}
+
+export function exportPairJson(state: DuplicateState, title: string, pairStandings: PairStandingExportRow[]) {
+  download(`turniej-${state.tournamentId}-pary.json`, JSON.stringify({
+    exportedAt: new Date().toISOString(),
+    tournament: title,
+    provisional: state.provisional,
+    pairStandings,
+    state,
+  }, null, 2), "application/json");
+}
+
+export function exportPairCsv(state: DuplicateState, name: (id: string) => string, pairStandings: PairStandingExportRow[]) {
+  const rows: unknown[][] = [];
+  if (state.standingsVisible && pairStandings.length) {
+    rows.push(["Klasyfikacja par" + (state.provisional ? " (wstępna)" : "")]);
+    rows.push(["Miejsce", "Para", "Suma IMP", "Średnia IMP", "Zagrane", "Ocenione"]);
+    for (const pair of pairStandings) {
+      rows.push([pair.rank, pair.names, pair.totalImps, pair.averageImps, pair.played, pair.evaluated]);
+    }
+    rows.push([]);
+  }
+  rows.push(["Wyniki"]);
+  rows.push(["Runda", "Rozdanie", "Stół", "N", "S", "E", "W", "Status", "Kontrakt", "Lewy", "Zapis NS", "Cross-IMP NS"]);
+  for (const result of [...state.results].sort((a, b) => a.boardNumber - b.boardNumber || a.tableNumber - b.tableNumber)) {
+    const seat = state.seats.find((s) => s.roundNumber === result.roundNumber && s.tableNumber === result.tableNumber);
+    rows.push([
+      result.roundNumber,
+      result.boardNumber,
+      result.tableNumber,
+      seat ? name(seat.N) : "",
+      seat ? name(seat.S) : "",
+      seat ? name(seat.E) : "",
+      seat ? name(seat.W) : "",
+      result.status,
+      contractText(result),
+      result.tricks ?? "",
+      result.nsScore,
+      result.nsImps,
+    ]);
+  }
+  const body = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+  download(`turniej-${state.tournamentId}-pary.csv`, "\uFEFF" + body, "text/csv;charset=utf-8");
+}

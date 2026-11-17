@@ -601,6 +601,7 @@ export type CreateTournamentRequestMovementType =
   (typeof CreateTournamentRequestMovementType)[keyof typeof CreateTournamentRequestMovementType];
 
 export const CreateTournamentRequestMovementType = {
+  mitchell: "mitchell",
   individual_whist: "individual_whist",
 } as const;
 
@@ -611,11 +612,19 @@ export const CreateTournamentRequestVulnerabilityMode = {
   random: "random",
 } as const;
 
+export type CreateTournamentRequestFormat =
+  (typeof CreateTournamentRequestFormat)[keyof typeof CreateTournamentRequestFormat];
+
+export const CreateTournamentRequestFormat = {
+  pairs: "pairs",
+  individual: "individual",
+} as const;
+
 export interface CreateTournamentRequest {
   movementType?: CreateTournamentRequestMovementType;
   vulnerabilityMode?: CreateTournamentRequestVulnerabilityMode;
   name: string;
-  format: string;
+  format: CreateTournamentRequestFormat;
   tableCount: number;
   roundCount: number;
   dealsPerRound: number;

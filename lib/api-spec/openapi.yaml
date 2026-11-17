@@ -1020,12 +1020,13 @@ components:
     CreateTournamentRequest:
       type: object
       properties:
-        movementType: { type: string, enum: [individual_whist] }
+        movementType: { type: string, enum: [mitchell, individual_whist] }
         vulnerabilityMode: { type: string, enum: [random] }
         name:
           type: string
         format:
           type: string
+          enum: [pairs, individual]
         tableCount:
           type: integer
         roundCount:

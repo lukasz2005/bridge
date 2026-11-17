@@ -1,7 +1,7 @@
 import { randomInt } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { tournamentsTable, duplicateBoardsTable, duplicateResultsTable, tournamentRoundsTable, roundTableAssignmentsTable, duplicateBoardInputSchema } from "@workspace/db";
-import { calculateBridgeScore, validateConfiguration, validateHands, DECK, DIRECTIONS, buildMovement } from "@workspace/bridge-core";
+import { calculateBridgeScore, validateConfiguration, validatePairConfiguration, validateHands, DECK, DIRECTIONS, buildMovement, buildMitchellMovement } from "@workspace/bridge-core";
 import type { Direction, Suit, Doubled } from "@workspace/bridge-core";
 import type { Executor } from "./duplicate-state.js";
 import { fail, getRoster, auditChange } from "./duplicate-state.js";
@@ -38,18 +38,49 @@ export async function editBoard(tx:Executor,t:Tournament,userId:string,boardId:s
 }
 export async function startDuplicate(tx:Executor,t:Tournament,userId:string) {
   requireOrganizer(t,userId); requireDraft(t);
-  const error=validateConfiguration(t.tableCount,t.roundCount); if(error) return fail(400,error);
+  const error=t.format==="pairs"
+    ? validatePairConfiguration(t.tableCount,t.roundCount)
+    : t.format==="individual" ? validateConfiguration(t.tableCount,t.roundCount) : "Ten format turnieju nie jest obsługiwany";
+  if(error) return fail(400,error);
   const roster=await getRoster(tx,t.id);
   const needed=t.tableCount*4;
   if(roster.length!==needed || new Set(roster.map(p=>p.playerId)).size!==needed) return fail(400,`Do rozpoczęcia potrzeba dokładnie ${needed} różnych graczy`);
   const boards=await tx.select().from(duplicateBoardsTable).where(eq(duplicateBoardsTable.tournamentId,t.id));
   if(boards.length!==t.roundCount*t.dealsPerRound || boards.some(b=>!validateHands(b.hands))) return fail(400,"Przygotuj i sprawdź wszystkie wspólne rozdania przed startem");
-  const ids=shuffle(roster.map(p=>p.playerId));
-  const movement=buildMovement(t.tableCount,t.roundCount);
-  for(let r=0;r<t.roundCount;r++) {
-    const [round]=await tx.insert(tournamentRoundsTable).values({tournamentId:t.id,roundNumber:r+1}).returning();
-    await tx.insert(roundTableAssignmentsTable).values(movement[r].map(({tableNumber,seats:seat})=>
-      ({roundId:round.id,tableNumber,nsPlayer1Id:ids[seat[0]],nsPlayer2Id:ids[seat[1]],ewPlayer1Id:ids[seat[2]],ewPlayer2Id:ids[seat[3]],ewSourceTable:0,isByeEw:false})));
+  if(t.format==="pairs") {
+    const pairs=new Map<number,{NS:string[];EW:string[]}>();
+    for(let table=1;table<=t.tableCount;table++) pairs.set(table,{NS:[],EW:[]});
+    for(const player of roster) {
+      if(player.tableNumber===null || player.side!=="NS" && player.side!=="EW")
+        return fail(400,"Przypisz każdego gracza do stałej pary NS lub EW przy właściwym stole");
+      const group=pairs.get(player.tableNumber);
+      if(!group) return fail(400,"Para ma nieprawidłowy numer stołu");
+      group[player.side].push(player.playerId);
+      if(group[player.side].length>2) return fail(400,`Przy stole ${player.tableNumber} strona ${player.side} ma więcej niż dwóch graczy`);
+    }
+    for(let table=1;table<=t.tableCount;table++) {
+      const group=pairs.get(table)!;
+      if(group.NS.length!==2 || group.EW.length!==2)
+        return fail(400,`Przy stole ${table} przypisz dokładnie po dwóch graczy do par NS i EW`);
+    }
+    const movement=buildMitchellMovement(t.tableCount,t.roundCount);
+    for(let r=0;r<t.roundCount;r++) {
+      const [round]=await tx.insert(tournamentRoundsTable).values({tournamentId:t.id,roundNumber:r+1}).returning();
+      await tx.insert(roundTableAssignmentsTable).values(movement[r].map(({tableNumber,ewSourceTable})=>{
+        const ns=pairs.get(tableNumber)!;
+        const ew=pairs.get(ewSourceTable)!;
+        return {roundId:round.id,tableNumber,nsPlayer1Id:ns.NS[0],nsPlayer2Id:ns.NS[1],
+          ewPlayer1Id:ew.EW[0],ewPlayer2Id:ew.EW[1],ewSourceTable,isByeEw:false};
+      }));
+    }
+  } else {
+    const ids=shuffle(roster.map(p=>p.playerId));
+    const movement=buildMovement(t.tableCount,t.roundCount);
+    for(let r=0;r<t.roundCount;r++) {
+      const [round]=await tx.insert(tournamentRoundsTable).values({tournamentId:t.id,roundNumber:r+1}).returning();
+      await tx.insert(roundTableAssignmentsTable).values(movement[r].map(({tableNumber,seats:seat})=>
+        ({roundId:round.id,tableNumber,nsPlayer1Id:ids[seat[0]],nsPlayer2Id:ids[seat[1]],ewPlayer1Id:ids[seat[2]],ewPlayer2Id:ids[seat[3]],ewSourceTable:0,isByeEw:false})));
+    }
   }
   await tx.update(tournamentsTable).set({status:"active",currentRound:1}).where(eq(tournamentsTable.id,t.id));
 }

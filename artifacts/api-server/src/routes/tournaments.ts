@@ -4,7 +4,7 @@ import { eq, and, inArray, or } from "drizzle-orm";
 import { requireAuth } from "../middlewares/authMiddleware.js";
 import { createTournamentSchema } from "@workspace/db";
 import { z } from "zod/v4";
-import { validateConfiguration } from "@workspace/bridge-core";
+import { validateConfiguration, validatePairConfiguration } from "@workspace/bridge-core";
 
 const router: IRouter = Router();
 
@@ -400,15 +400,19 @@ router.post("/tournaments", requireAuth, async (req, res) => {
     return;
   }
 
-  const configurationError=validateConfiguration(parsed.data.tableCount,parsed.data.roundCount);
-  if(configurationError || parsed.data.format!=="individual") {
-    res.status(400).json({error:configurationError ?? "Nowe turnieje wymagają formatu indywidualnego"});
+  const configurationError=parsed.data.format==="pairs"
+    ? validatePairConfiguration(parsed.data.tableCount,parsed.data.roundCount)
+    : parsed.data.format==="individual" ? validateConfiguration(parsed.data.tableCount,parsed.data.roundCount)
+      : "Wybierz turniej par lub indywidualny";
+  if(configurationError) {
+    res.status(400).json({error:configurationError});
     return;
   }
   const joinCode = generateJoinCode();
+  const movementType=parsed.data.format==="pairs" ? "mitchell" : "individual_whist";
   const [tournament] = await db
     .insert(tournamentsTable)
-    .values({ ...parsed.data, movementType:"individual_whist", vulnerabilityMode:"random", joinCode, organizerId: req.user!.id })
+    .values({ ...parsed.data, movementType, vulnerabilityMode:"random", joinCode, organizerId: req.user!.id })
     .returning();
 
   res.status(201).json(tournament);

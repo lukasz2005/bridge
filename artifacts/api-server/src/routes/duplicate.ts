@@ -144,7 +144,30 @@ router.delete("/tournaments/:id/players/:playerId",wrap(async(req,res,next)=>{
 }));
 router.put("/tournaments/:id/players/:playerId",wrap(async(req,res,next)=>{
   if((res.locals.tournament as Tournament).scoringMode!=="cross_imp") { next(); return; }
-  return fail(409,"Miejsca przydziela schemat indywidualny przy rozpoczęciu turnieju");
+  const parsed=z.object({
+    tableNumber:z.number().int().min(1).nullable(),
+    side:z.enum(["NS","EW"]).nullable(),
+  }).safeParse(req.body);
+  if(!parsed.success || (parsed.data.tableNumber===null)!==(parsed.data.side===null))
+    return fail(400,"Wybierz jednocześnie numer stołu i stronę pary albo usuń oba przypisania");
+  const playerId=idOf(req.params.playerId);
+  const updated=await db.transaction(async tx=>{
+    const t=await tournamentAccess(tx,idOf(req.params.id),req.user!.id,true);
+    requireOrganizer(t,req.user!.id); requireDraft(t);
+    if(t.format!=="pairs") return fail(409,"Stałe pary można ustawiać tylko w turnieju par");
+    if(parsed.data.tableNumber!==null && parsed.data.tableNumber>t.tableCount)
+      return fail(400,"Numer stołu przekracza liczbę stołów w turnieju");
+    const roster=await getRoster(tx,t.id);
+    if(!roster.some(p=>p.playerId===playerId)) return fail(404,"Gracz nie należy do tego turnieju");
+    if(parsed.data.tableNumber!==null && parsed.data.side!==null) {
+      const count=roster.filter(p=>p.playerId!==playerId && p.tableNumber===parsed.data.tableNumber && p.side===parsed.data.side).length;
+      if(count>=2) return fail(409,"Ta para ma już dwóch graczy");
+    }
+    const [row]=await tx.update(tournamentPlayersTable).set(parsed.data)
+      .where(and(eq(tournamentPlayersTable.tournamentId,t.id),eq(tournamentPlayersTable.playerId,playerId))).returning();
+    return row;
+  });
+  res.json(updated);
 }));
 router.delete("/tournaments/:id",wrap(async(req,res,next)=>{
   if((res.locals.tournament as Tournament).scoringMode!=="cross_imp") { next(); return; }

@@ -2,13 +2,13 @@
 name: Zasady turniejów porównawczych
 description: Potwierdzony przez użytkownika kierunek produktu zastępujący niezależne rozdania
 ---
-Platforma ma obsługiwać brydż porównawczy IMP: te same rozdania na wszystkich stołach, zapisane przed rozpoczęciem turnieju. Klasyfikacja jest indywidualna; partnerzy i pozycje zmieniają się między rundami o ustalonej liczbie rozdań.
+Platforma obsługuje brydż porównawczy Cross-IMP w dwóch formatach: indywidualnym z rotacją partnerów oraz parowym ze stałymi parami wybieranymi przez organizatora. W obu formatach wszystkie stoły grają te same rozdania zapisane przed turniejem.
 
 Założenia mają być losowane i trwale przypisane do wspólnego rozdania, jednakowe na każdym stole. Honorów nie nalicza się. Funkcje AI nie należą do docelowego zakresu platformy.
 
-**Why:** Użytkownik dostarczył nowy plan teoretyczny, który zastępuje wcześniejsze założenie o braku wspólnych rozdań i wcześniejsze rekomendacje Chicago lub zapisu robrowego.
+**Why:** Użytkownik dostarczył plan wspólnych rozdań Cross-IMP, a później dodał tryb stałych par wybieranych przez organizatora. Te decyzje zastępują wcześniejsze rekomendacje Chicago lub zapisu robrowego.
 
-**How to apply:** Projektować porównania według tożsamości rozdania oraz przypisywać wynik konkretnym uczestnikom danej rundy, nie stałej parze lub numerowi stołu. Nie wracać do punktacji niezależnych rozdań bez nowej decyzji użytkownika. Klasyczny Mitchell nie realizuje zmiany partnerów; nazwa ruchu nie może przesłaniać wymagania indywidualnej rotacji.
+**How to apply:** Porównywać te same rozdania. W trybie indywidualnym rotować partnerów ruchem Whist i przypisywać IMP-y graczom. W trybie parowym zachować wybrane pary, ustawić pary NS przy stołach, a pary EW przesuwać ruchem Mitchella; klasyfikować każdą parę raz, nie sumować wyniku podwójnie. Nie wracać do punktacji niezależnych rozdań bez nowej decyzji użytkownika.
 
 ## Pełny pas i przerwanie
 Cztery pasy mają oznaczać zapis 0–0 i bezwarunkowo 0 IMP dla każdego z czterech graczy tego stołu. Pełny pas jest rozegranym rozdaniem; przerwanie jest odrębnym statusem i brakującego wyniku nie wlicza się do średniej.

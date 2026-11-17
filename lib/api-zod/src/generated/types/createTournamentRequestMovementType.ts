@@ -10,5 +10,6 @@ export type CreateTournamentRequestMovementType =
   (typeof CreateTournamentRequestMovementType)[keyof typeof CreateTournamentRequestMovementType];
 
 export const CreateTournamentRequestMovementType = {
+  mitchell: "mitchell",
   individual_whist: "individual_whist",
 } as const;

@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import { useGetTournaments, useCreateTournament, getGetTournamentsQueryKey } from "@workspace/api-client-react";
-import { validateConfiguration } from "@workspace/bridge-core";
+import { validateConfiguration, validatePairConfiguration } from "@workspace/bridge-core";
 import { useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
@@ -21,12 +21,15 @@ import { useI18n } from "@/lib/i18n";
 const createTournamentSchema = z
   .object({
     name: z.string().trim().min(2, "Podaj nazwę turnieju"),
+    format: z.enum(["pairs", "individual"]),
     tableCount: z.coerce.number().int(),
     roundCount: z.coerce.number().int(),
     dealsPerRound: z.coerce.number().int().min(1, "Min. 1 rozdanie").max(8, "Maks. 8 rozdań na rundę"),
   })
   .superRefine((v, ctx) => {
-    const msg = validateConfiguration(v.tableCount, v.roundCount);
+    const msg = v.format === "pairs"
+      ? validatePairConfiguration(v.tableCount, v.roundCount)
+      : validateConfiguration(v.tableCount, v.roundCount);
     if (msg) ctx.addIssue({ code: z.ZodIssueCode.custom, message: msg, path: [v.tableCount < 2 || v.tableCount > 8 ? "tableCount" : "roundCount"] });
   });
 
@@ -43,17 +46,26 @@ export default function Tournaments() {
 
   const form = useForm<CreateTournamentForm>({
     resolver: zodResolver(createTournamentSchema),
-    defaultValues: { name: "", tableCount: 2, roundCount: 7, dealsPerRound: 2 },
+    defaultValues: { name: "", format: "individual", tableCount: 2, roundCount: 7, dealsPerRound: 2 },
   });
+  const selectedFormat = form.watch("format");
+  const selectedTableCount = Number(form.watch("tableCount")) || 2;
+  const maxRounds = selectedFormat === "pairs" ? selectedTableCount : selectedTableCount * 4 - 1;
+
+  useEffect(() => {
+    const currentRounds = Number(form.getValues("roundCount")) || 1;
+    if (selectedFormat === "pairs" && currentRounds > selectedTableCount) {
+      form.setValue("roundCount", selectedTableCount, { shouldValidate: true });
+    }
+  }, [form, selectedFormat, selectedTableCount]);
 
   const onSubmit = (data: CreateTournamentForm) => {
     createMutation.mutate(
       {
         data: {
           ...data,
-          format: "individual",
           scoringMode: "cross_imp",
-          movementType: "individual_whist",
+          movementType: data.format === "pairs" ? "mitchell" : "individual_whist",
           vulnerabilityMode: "random",
         },
       },
@@ -214,10 +226,26 @@ export default function Tournaments() {
               />
             </div>
 
+            <div>
+              <label className="text-sm font-medium text-foreground mb-1.5 block">Rodzaj turnieju</label>
+              <Select
+                {...form.register("format")}
+                options={[
+                  { value: "individual", label: "Indywidualny — zmienni partnerzy" },
+                  { value: "pairs", label: "Pary — stali partnerzy" },
+                ]}
+                data-testid="select-tournament-format"
+              />
+            </div>
+
             <div className="rounded-xl bg-primary/5 border border-primary/20 px-4 py-3 text-sm">
-              <div className="font-semibold text-foreground">Turniej indywidualny · Cross-IMP · ruch Whist</div>
+              <div className="font-semibold text-foreground">
+                {selectedFormat === "pairs" ? "Turniej par · Cross-IMP · ruch Mitchell" : "Turniej indywidualny · Cross-IMP · ruch Whist"}
+              </div>
               <p className="text-xs text-muted-foreground mt-1">
-                4 graczy na stół (2–8 stołów, czyli 8–32 graczy), partner zmienia się co rundę. Wszystkie stoły grają te same rozdania, wynik liczony jako Cross-IMP bez honorów.
+                {selectedFormat === "pairs"
+                  ? "Partnerzy pozostają stali. Organizator przypisuje pary NS i EW przy każdym stole; pary EW przesuwają się między stołami. Te same rozdania, Cross-IMP, bez honorów."
+                  : "4 graczy na stół (2–8 stołów, czyli 8–32 graczy), partner zmienia się co rundę. Wszystkie stoły grają te same rozdania; wynik liczony jako Cross-IMP bez honorów."}
               </p>
             </div>
 
@@ -228,7 +256,7 @@ export default function Tournaments() {
               </div>
               <div>
                 <label className="text-sm font-medium text-foreground mb-1.5 block">{t("t.rounds")}</label>
-                <Input type="number" min={1} max={31} {...form.register("roundCount")} error={form.formState.errors.roundCount?.message} data-testid="input-round-count" />
+                <Input type="number" min={1} max={maxRounds} {...form.register("roundCount")} error={form.formState.errors.roundCount?.message} data-testid="input-round-count" />
               </div>
               <div>
                 <label className="text-sm font-medium text-foreground mb-1.5 block">Rozdania / rundę</label>
@@ -236,7 +264,9 @@ export default function Tournaments() {
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              Stoły: 2–8 (po 4 graczy). Rund może być od 1 do liczby graczy minus 1; w takiej liczbie rund każdy gra z każdym jako partner dokładnie raz.
+              {selectedFormat === "pairs"
+                ? `Stoły: 2–8 (po 4 graczy). W ruchu Mitchella można ustawić od 1 do ${selectedTableCount} rund.`
+                : "Stoły: 2–8 (po 4 graczy). Rund może być od 1 do liczby graczy minus 1; w takiej liczbie rund każdy gra z każdym jako partner dokładnie raz."}
             </p>
           </div>
 
