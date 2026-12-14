@@ -10,7 +10,7 @@ import {
 import { eq, and, asc, SQL } from "drizzle-orm";
 import { requireAuth } from "../middlewares/authMiddleware.js";
 import { calculateBridgeScore, calculateRubberBridgeScore, computeRubberGameState } from "../utils/bridgeScoring.js";
-import { vulnerabilityForBoard } from "./tournaments.js";
+import { vulnerabilityForBoard } from "../services/vulnerability.js";
 import { z } from "zod/v4";
 
 /**

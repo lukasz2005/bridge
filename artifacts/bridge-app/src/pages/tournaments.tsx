@@ -25,6 +25,7 @@ const createTournamentSchema = z
     tableCount: z.coerce.number().int(),
     roundCount: z.coerce.number().int(),
     dealsPerRound: z.coerce.number().int().min(1, "Min. 1 rozdanie").max(8, "Maks. 8 rozdań na rundę"),
+    vulnerabilityMode: z.enum(["standard", "all_none"]),
   })
   .superRefine((v, ctx) => {
     const msg = v.format === "pairs"
@@ -46,7 +47,7 @@ export default function Tournaments() {
 
   const form = useForm<CreateTournamentForm>({
     resolver: zodResolver(createTournamentSchema),
-    defaultValues: { name: "", format: "individual", tableCount: 2, roundCount: 7, dealsPerRound: 2 },
+    defaultValues: { name: "", format: "individual", tableCount: 2, roundCount: 7, dealsPerRound: 2, vulnerabilityMode: "standard" },
   });
   const selectedFormat = form.watch("format");
   const selectedTableCount = Number(form.watch("tableCount")) || 2;
@@ -66,7 +67,6 @@ export default function Tournaments() {
           ...data,
           scoringMode: "cross_imp",
           movementType: data.format === "pairs" ? "mitchell" : "individual_whist",
-          vulnerabilityMode: "random",
         },
       },
       {
@@ -246,6 +246,23 @@ export default function Tournaments() {
                 {selectedFormat === "pairs"
                   ? "Partnerzy pozostają stali. Organizator przypisuje pary NS i EW przy każdym stole; pary EW przesuwają się między stołami. Te same rozdania, Cross-IMP, bez honorów."
                   : "4 graczy na stół (2–8 stołów, czyli 8–32 graczy), partner zmienia się co rundę. Wszystkie stoły grają te same rozdania; wynik liczony jako Cross-IMP bez honorów."}
+              </p>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium text-foreground mb-1.5 block">Podatność w rozdaniach</label>
+              <Select
+                {...form.register("vulnerabilityMode")}
+                options={[
+                  { value: "standard", label: "Standardowy cykl turniejowy" },
+                  { value: "all_none", label: "Bez podatności" },
+                ]}
+                data-testid="select-tournament-vulnerability"
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                {form.watch("vulnerabilityMode") === "standard"
+                  ? "Podatność zmienia się według standardowego cyklu rozdaniowego."
+                  : "Wszystkie strony są przed partią — podatność nie wpływa na punktację."}
               </p>
             </div>
 

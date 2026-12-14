@@ -609,7 +609,8 @@ export type CreateTournamentRequestVulnerabilityMode =
   (typeof CreateTournamentRequestVulnerabilityMode)[keyof typeof CreateTournamentRequestVulnerabilityMode];
 
 export const CreateTournamentRequestVulnerabilityMode = {
-  random: "random",
+  standard: "standard",
+  all_none: "all_none",
 } as const;
 
 export type CreateTournamentRequestFormat =

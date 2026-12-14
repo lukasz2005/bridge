@@ -130,7 +130,7 @@ test("Database integration: preparation, movement, full individual attribution, 
   try {
     await db.transaction(async tx=>{
       const organizer=randomUUID();
-      const [t]=await tx.insert(tournamentsTable).values({name:"Test rollback IMP",organizerId:organizer,joinCode:randomUUID(),format:"individual",movementType:"individual_whist",scoringMode:"cross_imp",vulnerabilityMode:"random",tableCount:2,roundCount:2,dealsPerRound:2}).returning();
+      const [t]=await tx.insert(tournamentsTable).values({name:"Test rollback IMP",organizerId:organizer,joinCode:randomUUID(),format:"individual",movementType:"individual_whist",scoringMode:"cross_imp",vulnerabilityMode:"standard",tableCount:2,roundCount:2,dealsPerRound:2}).returning();
       const users=Array.from({length:8},()=>randomUUID());
       const players=await tx.insert(playersTable).values(users.map((u,i)=>({fullName:`Test ${i}`,userId:u,createdBy:organizer}))).returning();
       await tx.insert(tournamentPlayersTable).values(players.map(p=>({tournamentId:t.id,playerId:p.id})));
@@ -138,10 +138,15 @@ test("Database integration: preparation, movement, full individual attribution, 
       const before=await duplicateState(tx,t.id,organizer);
       assert.equal(before.boards.length,4);
       assert.deepEqual(before.boards.map(board=>board.dealer),["N","E","S","W"]);
+      assert.deepEqual(before.boards.map(board=>board.vulnerability),["none","ns","ew","both"]);
       for(const board of before.boards) assert.ok(validateHands(board.hands!));
       await prepareBoards(tx,t,organizer);
       assert.deepEqual((await duplicateState(tx,t.id,organizer)).boards,before.boards);
       assert.ok((await duplicateState(tx,t.id,users[0])).boards.every(b=>!("hands" in b)));
+      const [noVulnerabilityTournament]=await tx.insert(tournamentsTable).values({name:"Test bez podatności",organizerId:organizer,joinCode:randomUUID(),format:"individual",movementType:"individual_whist",scoringMode:"cross_imp",vulnerabilityMode:"all_none",tableCount:2,roundCount:1,dealsPerRound:4}).returning();
+      await prepareBoards(tx,noVulnerabilityTournament,organizer);
+      const noVulnerabilityBoards=await tx.select().from(duplicateBoardsTable).where(eq(duplicateBoardsTable.tournamentId,noVulnerabilityTournament.id));
+      assert.ok(noVulnerabilityBoards.every(board=>board.vulnerability==="none"));
       const badHands={N:DECK.slice(0,13),S:DECK.slice(0,13),E:DECK.slice(26,39),W:DECK.slice(39)};
       await assert.rejects(editBoard(tx,t,organizer,before.boards[0].id,{dealer:"N",vulnerability:"none",hands:badHands}),TournamentError);
       await tx.update(duplicateBoardsTable).set({vulnerability:"none"}).where(eq(duplicateBoardsTable.tournamentId,t.id));

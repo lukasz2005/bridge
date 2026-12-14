@@ -5,6 +5,8 @@ import { requireAuth } from "../middlewares/authMiddleware.js";
 import { createTournamentSchema } from "@workspace/db";
 import { z } from "zod/v4";
 import { validateConfiguration, validatePairConfiguration } from "@workspace/bridge-core";
+import { vulnerabilityForBoard, vulnerabilityLabel } from "../services/vulnerability.js";
+export { vulnerabilityForBoard } from "../services/vulnerability.js";
 
 const router: IRouter = Router();
 
@@ -25,60 +27,7 @@ async function getTableOccupancy(tournamentId: string, tableNumber: number, excl
   return excludePlayerId ? players.filter((p) => p.playerId !== excludePlayerId) : players;
 }
 
-// Standard bridge vulnerability cycle for boards 1-16 (repeating)
-const VULNERABILITY_STANDARD: Array<"none" | "ns" | "ew" | "both"> = [
-  "none", "ns", "ew", "both",
-  "ns", "ew", "both", "none",
-  "ew", "both", "none", "ns",
-  "both", "none", "ns", "ew",
-];
-
 const DEALERS: Array<"N" | "E" | "S" | "W"> = ["N", "E", "S", "W"];
-
-/**
- * Vulnerability schemes:
- * - standard:   the WBF/BBO 16-deal cycle (none, ns, ew, both, ...)
- * - all_none:   every board is "obie po"
- * - ns_first:   shift the standard cycle so board #1 is "NS przed"
- * - ew_first:   shift the standard cycle so board #1 is "EW przed"
- * - both_first: shift the standard cycle so board #1 is "Obie przed"
- */
-function vulnerabilityForBoard(
-  absoluteBoardNumber: number,
-  vulnerabilityMode: string,
-): "none" | "ns" | "ew" | "both" {
-  if (vulnerabilityMode === "all_none") return "none";
-  const offset =
-    vulnerabilityMode === "ns_first"
-      ? 1
-      : vulnerabilityMode === "ew_first"
-        ? 2
-        : vulnerabilityMode === "both_first"
-          ? 3
-          : 0;
-  const idx = (absoluteBoardNumber - 1 + offset) % 16;
-  return VULNERABILITY_STANDARD[idx];
-}
-
-function getDealInfo(absoluteBoardNumber: number, vulnerabilityMode: string) {
-  const dealerIdx = (absoluteBoardNumber - 1) % 4;
-  const vulnerability = vulnerabilityForBoard(absoluteBoardNumber, vulnerabilityMode);
-  return {
-    absoluteBoardNumber,
-    dealer: DEALERS[dealerIdx],
-    vulnerability,
-  };
-}
-
-export { vulnerabilityForBoard };
-
-function vulnerabilityLabel(v: string): string {
-  if (v === "none") return "Obie po";
-  if (v === "ns") return "NS przed";
-  if (v === "ew") return "EW przed";
-  if (v === "both") return "Obie przed";
-  return v;
-}
 
 interface PlayerInfo { id: string; fullName: string; nickname?: string | null }
 
@@ -412,7 +361,7 @@ router.post("/tournaments", requireAuth, async (req, res) => {
   const movementType=parsed.data.format==="pairs" ? "mitchell" : "individual_whist";
   const [tournament] = await db
     .insert(tournamentsTable)
-    .values({ ...parsed.data, movementType, vulnerabilityMode:"random", joinCode, organizerId: req.user!.id })
+    .values({ ...parsed.data, movementType, joinCode, organizerId: req.user!.id })
     .returning();
 
   res.status(201).json(tournament);

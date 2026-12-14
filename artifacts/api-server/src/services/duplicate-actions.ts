@@ -5,6 +5,7 @@ import { calculateBridgeScore, validateConfiguration, validatePairConfiguration,
 import type { Direction, Suit, Doubled } from "@workspace/bridge-core";
 import type { Executor } from "./duplicate-state.js";
 import { fail, getRoster, auditChange } from "./duplicate-state.js";
+import { vulnerabilityForBoard } from "./vulnerability.js";
 import { SaveDuplicateResultBody, UpdateDuplicateBoardBody } from "@workspace/api-zod";
 
 type Tournament = typeof tournamentsTable.$inferSelect;
@@ -23,7 +24,10 @@ export async function prepareBoards(tx:Executor,t:Tournament,userId:string) {
   const rows=Array.from({length:t.roundCount*t.dealsPerRound},(_,i)=>{
     const deck=shuffle(DECK);
     const hands=Object.fromEntries(DIRECTIONS.map((d,j)=>[d,deck.slice(j*13,j*13+13)])) as Record<Direction,string[]>;
-    return {tournamentId:t.id,boardNumber:i+1,dealer:DEALER_CYCLE[i%4],vulnerability:(["none","ns","ew","both"] as const)[randomInt(4)],hands};
+    const vulnerability = t.vulnerabilityMode === "random"
+      ? (["none","ns","ew","both"] as const)[randomInt(4)]
+      : vulnerabilityForBoard(i + 1, t.vulnerabilityMode);
+    return {tournamentId:t.id,boardNumber:i+1,dealer:DEALER_CYCLE[i%4],vulnerability,hands};
   });
   await tx.insert(duplicateBoardsTable).values(rows);
 }

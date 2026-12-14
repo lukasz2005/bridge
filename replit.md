@@ -104,7 +104,7 @@ Current tournament mode:
 - New tournaments are individual **Average Cross-IMP**, with shared stored boards.
 - Verified eight-player Whist movement: two tables, 1–7 rounds; distinct partners every round. This is not classic fixed-pair Mitchell.
 - `@workspace/bridge-core` is the common raw-score / WBF / comparison implementation for browser previews and server saves.
-- Boards (52 unique cards, dealer, random persisted vulnerability) are prepared and reviewed before start. Cards are hidden during play.
+- Boards (52 unique cards, dealer, and tournament-selected vulnerability) are prepared and reviewed before start. New tournaments use the standard duplicate cycle by default, or can disable vulnerability for every board. Cards are hidden during play.
 - Passed-out results always give 0 IMP at that table, count as evaluated, and remain a zero reference for other tables. Interrupted boards are excluded; unscored comparisons are null, never fabricated zeros.
 - Automatic synchronized round transitions, actual-round seat permissions, audited corrections/deletions and frozen finished tournaments.
 - Rankings track each player's sum, evaluated-board average, NS/EW contributions and ordinary non-AI statistics. CSV/JSON exports contain authorized state only.

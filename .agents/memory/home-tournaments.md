@@ -4,11 +4,11 @@ description: Potwierdzony przez użytkownika kierunek produktu zastępujący nie
 ---
 Platforma obsługuje brydż porównawczy Cross-IMP w dwóch formatach: indywidualnym z rotacją partnerów oraz parowym ze stałymi parami wybieranymi przez organizatora. W obu formatach wszystkie stoły grają te same rozdania zapisane przed turniejem.
 
-Założenia mają być losowane i trwale przypisane do wspólnego rozdania, jednakowe na każdym stole. Honorów nie nalicza się. Funkcje AI nie należą do docelowego zakresu platformy.
+Podatność nowych turniejów wybiera organizator: standardowy 16-rozdaniowy cykl WBF (domyślnie) albo brak podatności na wszystkich rozdaniach. Ustawienie jest trwale zapisane przy turnieju i jednakowe dla wszystkich stołów. Honorów nie nalicza się. Funkcje AI nie należą do docelowego zakresu platformy.
 
-**Why:** Użytkownik dostarczył plan wspólnych rozdań Cross-IMP, a później dodał tryb stałych par wybieranych przez organizatora. Te decyzje zastępują wcześniejsze rekomendacje Chicago lub zapisu robrowego.
+**Why:** Użytkownik wybrał standardowy cykl albo tryb bez podatności zamiast losowej podatności, zachowując wspólne rozdania Cross-IMP i turnieje par/indywidualne. Te decyzje zastępują wcześniejsze rekomendacje Chicago lub zapisu robrowego.
 
-**How to apply:** Porównywać te same rozdania. W trybie indywidualnym rotować partnerów ruchem Whist i przypisywać IMP-y graczom. W trybie parowym zachować wybrane pary, ustawić pary NS przy stołach, a pary EW przesuwać ruchem Mitchella; klasyfikować każdą parę raz, nie sumować wyniku podwójnie. Nie wracać do punktacji niezależnych rozdań bez nowej decyzji użytkownika.
+**How to apply:** Porównywać te same rozdania. Dla nowych turniejów stosować wybrany standardowy cykl podatności lub ustawiać wszystkie rozdania jako „wszyscy przed”; nie losować podatności. W trybie indywidualnym rotować partnerów ruchem Whist i przypisywać IMP-y graczom. W trybie parowym zachować wybrane pary, ustawić pary NS przy stołach, a pary EW przesuwać ruchem Mitchella; klasyfikować każdą parę raz, nie sumować wyniku podwójnie. Nie wracać do punktacji niezależnych rozdań bez nowej decyzji użytkownika.
 
 ## Pełny pas i przerwanie
 Cztery pasy mają oznaczać zapis 0–0 i bezwarunkowo 0 IMP dla każdego z czterech graczy tego stołu. Pełny pas jest rozegranym rozdaniem; przerwanie jest odrębnym statusem i brakującego wyniku nie wlicza się do średniej.
