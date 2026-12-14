@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "pnpm install --frozen-lockfile",
+  "buildCommand": "PORT=24900 BASE_PATH=/ pnpm --filter @workspace/bridge-app run build",
+  "outputDirectory": "dist/public",
+  "rewrites": [
+    {
+      "source": "/api",
+      "destination": "https://user-auth--joaluka16.replit.app/api"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://user-auth--joaluka16.replit.app/api/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
